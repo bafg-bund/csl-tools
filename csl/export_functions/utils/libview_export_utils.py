@@ -1,3 +1,5 @@
+from typing import Optional
+
 from csl.export_functions.utils.export_utils import *
 from dataclasses import dataclass
 
@@ -21,6 +23,12 @@ def extract_experiment_chunk_libview(exp_id, chrom_method, csl_version, CSLTOOLS
     if not SqlQueryResult:
         return None
 
+    # Only export experiments that match the type (GC/LC) of the chromatographic method
+    is_gc_method = "_gc" in chrom_method
+    is_gc_experiment = SqlQueryResult.parameter.electron_energy is not None
+    if is_gc_method != is_gc_experiment:
+        return None
+
     # Format data to meet LibraryView format requirements
     FormattedDataLibview = extract_and_format_libview_data(exp_id, chrom_method, csl_version, CSLTOOLS_VERSION, SqlQueryResult)
 
@@ -34,8 +42,9 @@ def extract_experiment_chunk_libview(exp_id, chrom_method, csl_version, CSLTOOLS
 class FormattedDataLibview:
     authors: str
     cas: str
-    ce: int
-    ces: int
+    ce: Optional[int]
+    ces: Optional[int]
+    ee: Optional[int]
     comment_chunk: str
     compound_name: str
     csl_version: str
@@ -97,6 +106,7 @@ def extract_and_format_libview_data(exp_id, chrom_method, csl_version, CSLTOOLS_
     inchikey = sql_data.compound.inchikey
     formula = sql_data.compound.formula
     compound_classes = get_compound_classes(sql_data.compound_groups)
+    pubchem_id = sql_data.compound.pubchem_id
 
     # Molblock
     mol = Chem.inchi.MolFromInchi(inchi_var.strip())
@@ -109,14 +119,30 @@ def extract_and_format_libview_data(exp_id, chrom_method, csl_version, CSLTOOLS_
     )
     rt = rt_entry.rt
     pred = rt_entry.predicted
+    if "_gc" in chrom_method:
+        rt_index = next(
+            (entry.rt for entry in sql_data.retention_time if entry.chrom_method == "retention_index_kovats"),
+            None
+        )
+    else:
+        rt_index = None
 
     # Parameter related
-    ce = int(sql_data.parameter.ce)
-    ces = int(sql_data.parameter.ces)
+    if sql_data.parameter.ce:
+        ce = int(sql_data.parameter.ce)
+        ce_unit = sql_data.parameter.ce_unit
+        ces = int(sql_data.parameter.ces)
+        ee = None
+        ee_unit = None
+    else:
+        ee = int(sql_data.parameter.electron_energy)
+        ee_unit = sql_data.parameter.electron_energy_unit
+        ce = None
+        ce_unit = None
+        ces = None
     instrument_type = sql_data.parameter.instrument.split()[0]
     instrument_name = " ".join(sql_data.parameter.instrument.split()[1:])
     ionization = sql_data.parameter.ionisation
-    ce_unit = sql_data.parameter.ce_unit
     ion_mode = get_ion_mode_libview(sql_data.parameter.polarity)
     frag_mode = sql_data.parameter.collision_type
 
@@ -137,14 +163,15 @@ def extract_and_format_libview_data(exp_id, chrom_method, csl_version, CSLTOOLS_
         f"Export date: {date}\n"
         f"CONFIDENCE Reference Standard (Level 1)\n",
         f"Chromatography method: {chrom_method}\n",
-        f"Acquisition method: 10.1002/rcm.8541\n" if sql_data.data_src.name == 'bfg' else None,
         f"Retention time: {rt}\n",
         f"Predicted RT: {pred}\n",
+        f"Retention index kovats: {rt_index}\n" if rt_index else None,
         f"SMILES: {smiles}\n",
         f"InChI: {inchi_var}\n",
         f"InChIKey: {inchikey}\n",
         f"Compound class: {compound_classes}\n",
-        f"Collision energy unit: {ce_unit}\n",
+        f"Pubchem ID: {pubchem_id}\n",
+        f"Collision energy unit: {ce_unit}\n" if ce_unit else f"Electron energy unit: {ee_unit}\n",
         f"Collision type: {frag_mode}\n",
         f"Unique experiment identifier: {exp_id}\n",
         f"Adduct: {adduct}\n",
@@ -156,7 +183,7 @@ def extract_and_format_libview_data(exp_id, chrom_method, csl_version, CSLTOOLS_
         f"Copyright: {dsrc_copyright}\n",
         ]))
 
-    return FormattedDataLibview(authors, cas, ce, ces, comment_chunk, compound_name, csl_version, exact_mass, formula,
+    return FormattedDataLibview(authors, cas, ce, ces, ee, comment_chunk, compound_name, csl_version, exact_mass, formula,
                                instrument_name, instrument_type, ion_mode, ionization, molblock, nr_peaks, precursor_mz,
                                 spectrum, time_spectrum)
 
@@ -179,13 +206,13 @@ def build_export_chunk_libview(f_data: FormattedDataLibview):
          f">  <NAME>\n{f_data.compound_name}\n\n",
          f">  <ION MODE>\n{f_data.ion_mode}\n\n",
          f">  <INSTRUMENT>\n{f_data.instrument_type} {f_data.instrument_name}\n\n",
-         f">  <COLLISION ENERGY>\n{f_data.ce}\n\n",
+         f">  <COLLISION ENERGY>\n{f_data.ce}\n\n" if f_data.ce else f">  <ELECTRON ENERGY>\n{f_data.ee}\n\n",
          f">  <PRECURSOR M/Z>\n{f_data.precursor_mz}\n\n",
          f">  <CASNO>\n{f_data.cas}\n\n",
          f">  <MOLECULAR WEIGHT>\n\n\n",
          f">  <MONOISOTOPIC MASS>\n{f_data.exact_mass}\n\n",
          f">  <FORMULA>\n{f_data.formula}\n\n",
-         f">  <COLLISION ENERGY SPREAD>\n{f_data.ces}\n\n",
+         f">  <COLLISION ENERGY SPREAD>\n{f_data.ces}\n\n" if f_data.ces else f">  <COLLISION ENERGY SPREAD>\n\n\n",
          f">  <ION SOURCE>\n{f_data.ionization}\n\n",
          f">  <SCAN TYPE>\n\n\n",
          f">  <CAD GAS TYPE>\n\n\n",
