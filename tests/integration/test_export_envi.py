@@ -82,14 +82,14 @@ def test_export_envi():
         files = glob.glob(os.path.join(out_path, '*'))  # List all files in the output folder
         assert len(files) == len(all_methods), f"Expected {len(all_methods)} file(s), but found {len(files)}: {files}"
 
-        # Load file content for LC-method (using bfg_nts_rp1)
+        # Load file content for bfg_nts_rp1
         bfg_file = next(f for f in files if "bfg_nts_rp1" in f.lower())
         with open(bfg_file, 'r') as f:
             content_bfg_lc = f.read()
 
         # Assert the correct number of entries
         num_entries = len(content_bfg_lc.strip().split('\n')) - 1
-        assert num_entries == 6, f"Expected 5 entries in {files[0]}, but found {num_entries}"
+        assert num_entries == 6, f"Expected 6 entries in {files[0]}, but found {num_entries}"
 
         # Assert that entries for compound '5-Chloro-2-hydroxybenzophenone' were correctly merged
         assert content_bfg_lc.count("5-Chloro-2-hydroxybenzophenone") == 2
@@ -101,7 +101,7 @@ def test_export_envi():
         expected_mz_values = "\t45.0031, 77.0384, 121.0282, 231.0216\t"
         assert expected_mz_values in content_bfg_lc
 
-        # Load file content for GC-method (using bfg_nts_gc1)
+        # Load file content for bfg_nts_gc1
         bfg_gc_file = next(f for f in files if "bfg_nts_gc1" in f.lower())
         with open(bfg_gc_file, 'r') as f:
             content_bfg_gc = f.read()
@@ -111,7 +111,7 @@ def test_export_envi():
         assert num_entries == 2, f"Expected 2 entries in {files[0]}, but found {num_entries}"
 
         # Assert only GC-data (and not also LC-data) for compound 'Octrizole' was exported
-        assert content_bfg_lc.count("Octrizole") == 1
+        assert content_bfg_gc.count("Octrizole") == 1
 
         # Cleanup temp directory
         for f in files:

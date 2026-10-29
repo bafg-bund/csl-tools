@@ -219,7 +219,7 @@ def mock_formatted_data_mbank():
 
 
 @pytest.fixture
-def mock_formatted_data_mzvault():
+def mock_formatted_data_lc_mzvault():
     """Mocks a FormattedData dataclass required for building final text chunks in the mzvault export workflow."""
     mock_f_data = MagicMock()
     mock_f_data.compound_name = 'Compound'
@@ -227,7 +227,7 @@ def mock_formatted_data_mzvault():
     mock_f_data.title = 'Compound; Instr; MS2; 140 V'
     mock_f_data.date = '2025.01.09'
     mock_f_data.authors = 'Person A; Person B; Person C'
-    mock_f_data.dsrc_license = 'dl-de/by-2-0'
+    mock_f_data.dsrc_license = 'CC BY 4.0'
     mock_f_data.dsrc_copyright = 'Copyright 2025 Data source'
     mock_f_data.comment_chunk = (f"COMMENT: Information\n"
          f"COMMENT: Additional information\n")
@@ -239,6 +239,7 @@ def mock_formatted_data_mzvault():
     mock_f_data.inchi = 'InChI=1S/C17H30N'
     mock_f_data.cas = '469-1-1'
     mock_f_data.inchikey = 'SHF-USA-N'
+    mock_f_data.pubchem_id = 202
     mock_f_data.instrument_name = 'TripleTOF 5600 SCIEX'
     mock_f_data.instrument_type = 'LC-ESI-QTOF'
     mock_f_data.def_mslevel = 'MS2'
@@ -250,6 +251,7 @@ def mock_formatted_data_mzvault():
     mock_f_data.adduct = '[M]+'
     mock_f_data.rt = 12.11
     mock_f_data.pred = 'FALSE'
+    mock_f_data.rt_index = None
     mock_f_data.precursor_charge = 1
     mock_f_data.splash_code = 'splash10-0i-900-755'
     mock_f_data.nr_peaks = 2
