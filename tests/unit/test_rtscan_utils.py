@@ -1,4 +1,5 @@
 from csl.rtscan_functions.utils.rtscan_utils import *
+from csl.utils.sql_utils import RetentionTime
 import pytest
 from unittest.mock import patch, MagicMock
 
@@ -211,3 +212,17 @@ def test_commit_changes_choice_no_commit(mock_remove, mock_session, monkeypatch,
     mock_session.bind.dispose.assert_called_once()
     mock_remove.assert_called_once_with(path_csl)
     assert "Canceled by user. No changes to the CSL committed." in caplog.text
+
+
+def test_get_unique_non_gc_comp_ids(db_session):
+    rows = [
+        (1, "bfg_nts_gc1"), (1, "retention_index_kovats"),  # GC methods only -> excluded
+        (2, "bfg_nts_rp1"), (2, "bfg_nts_gc1"), (2, "retention_index_kovats"),  # mixed -> included
+        (3, "bfg_nts_rp1"), (3, "uba_nts_rp1"),   # multiple non-GC methods -> listed once (unique compounds)
+        (4, "xgc1"),                              # not "_gc" (test autoescape) -> included
+    ]
+    db_session.add_all(RetentionTime(compound_id=comp_id, chrom_method=cm) for comp_id, cm in rows)
+    db_session.commit()
+
+    res = get_unique_non_gc_comp_ids(db_session)
+    assert res == [2, 3, 4]

@@ -1,6 +1,9 @@
+from csl.utils.sql_utils import Base
 import pytest
 from unittest.mock import MagicMock, patch
 import pandas as pd
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
 
 
 @pytest.fixture
@@ -8,6 +11,15 @@ def mock_session():
     """Mocks the session object."""
     session = MagicMock()
     return session
+
+
+@pytest.fixture
+def db_session():
+    """Session on an in-memory SQLite CSL database (new per test)."""
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    with sessionmaker(bind=engine)() as session:
+        yield session
 
 
 @pytest.fixture

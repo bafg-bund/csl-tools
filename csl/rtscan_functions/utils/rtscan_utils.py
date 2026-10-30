@@ -58,7 +58,7 @@ def get_unique_non_gc_comp_ids(session):
     comp_ids = (
         session.query(RetentionTime.compound_id)
         .filter(
-            ~RetentionTime.chrom_method.contains("_gc"),
+            ~RetentionTime.chrom_method.contains("_gc", autoescape=True),
             RetentionTime.chrom_method != "retention_index_kovats"
         )
         .distinct()
