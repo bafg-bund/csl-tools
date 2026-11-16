@@ -69,6 +69,8 @@ def process_data_entry_envi(csl_data, chrom_method):
         return None  # Skip compounds defined in envi_config
     formula = csl_data.compound.formula
     rt = get_rt_by_method_envi(csl_data.compound.retention_times, chrom_method)
+    if not rt:
+        return None  # Skip if there is no RT value
     adduct, restrict_adduct = get_adduct_info_envi(csl_data.adduct)
     ion_mode = get_ion_mode_envi(csl_data.parameter.polarity)
     fragments = get_fragments_int_cutoff(csl_data.fragments, fragment_cutoff_percent)
