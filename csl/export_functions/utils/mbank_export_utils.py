@@ -1,5 +1,4 @@
 from csl.export_functions.utils import *
-from csl.config import DEFAULT_PAIRS_DSOURCE_CHROM
 
 from dataclasses import dataclass
 from typing import Optional, Union, List
@@ -169,7 +168,6 @@ def extract_and_format_mbank_data(exp_id, chrom_method, csl_version, CSLTOOLS_VE
     date = datetime.now().strftime('%Y.%m.%d')
 
     # Comments
-    all_methods = DEFAULT_PAIRS_DSOURCE_CHROM
     comment_chunk = \
         (f"COMMENT: CONFIDENCE Reference Standard (Level 1)\n"
          f"COMMENT: Chromatography method: {chrom_method}\n"
@@ -178,7 +176,7 @@ def extract_and_format_mbank_data(exp_id, chrom_method, csl_version, CSLTOOLS_VE
         comment_chunk += f"COMMENT: Acquisition method: 10.1002/rcm.8541\n"
 
     # Chromatography
-    if chrom_method == all_methods['bfg']:
+    if chrom_method == 'bfg_nts_rp1':
         chrom_chunk = \
             (f"AC$CHROMATOGRAPHY: COLUMN_NAME Zorbax Eclipse Plus C18 2.1 mm x 150 mm, 3.5 um, Agilent\n"
              f"AC$CHROMATOGRAPHY: COLUMN_TEMPERATURE 40 °C\n"

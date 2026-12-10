@@ -1,4 +1,4 @@
-from csl.config import DEFAULT_PAIRS_DSOURCE_CHROM
+from csl.config import WHITELIST_CHROM_METHOD
 from csl.utils import *
 from csl.rtscan_functions.operation_rtscan import OperationRtscan
 from csl.rtscan_functions.utils.rtscan_utils import *
@@ -28,12 +28,8 @@ class RecalcRtscan(OperationRtscan):
         # Get list of all (non-GC) unique compound IDs
         uq_comp_ids = get_unique_non_gc_comp_ids(session)
 
-        # Filter data source dictionary for non-GC data sources
-        DEFAULT_PAIRS_DSOURCE_CHROM_filtered = {
-            key: value
-            for key, value in DEFAULT_PAIRS_DSOURCE_CHROM.items()
-            if "_gc" not in key and "_gc" not in value
-        }
+        # Filter for non-GC data sources
+        WHITELIST_CHROM_METHOD_LC = [method for method in WHITELIST_CHROM_METHOD if "_gc" not in method]
 
         # Initialize empty list
         recalc_comp_id_all = []
@@ -42,11 +38,12 @@ class RecalcRtscan(OperationRtscan):
         with session.no_autoflush:
             for uq_comp_id in tqdm(uq_comp_ids):
 
-                # Get data sources linked to predicted retention time data in the CSL for each compound ID
-                _, dsrc_exp_rt, dsrc_pred_rt = get_dsrc_rt_info(uq_comp_id, session, DEFAULT_PAIRS_DSOURCE_CHROM_filtered)
+                # Get chrom. methods names that have an experimental RT / predicted RT for the compound
+                _, methods_with_exp_rt, methods_with_pred_rt = get_method_rt_info(
+                    uq_comp_id, session, WHITELIST_CHROM_METHOD_LC)
 
-                # Recalculate the RTs for all data sources with predicted RT
-                recalc_comp_id = recalculate_pred_rt(uq_comp_id, session, dsrc_exp_rt, dsrc_pred_rt, DEFAULT_PAIRS_DSOURCE_CHROM_filtered)
+                # Recalculate the predicted RTs for all chrom. methods based on available experimental RT data
+                recalc_comp_id = recalculate_pred_rt(uq_comp_id, session, methods_with_exp_rt, methods_with_pred_rt)
                 recalc_comp_id_all.extend(recalc_comp_id)
 
             # Summarize the result

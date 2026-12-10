@@ -149,7 +149,7 @@ process_data(format='libview', path_csl='path/CSL.db', path_data='path/data.sdf'
 ### `export`
 Exports the CSL to the specified format.  
 ```
-csl export <format> <path_csl> <path_out> <subset>
+csl export <format> <path_csl> <path_out> <--chrom_method> <--data_source>
 ```
 
 #### Arguments
@@ -161,7 +161,19 @@ Choose from:
   - `sqlite`: SQLite export format (used to subset the CSL by a specific data source).
 - `path_csl`: Path to the CSL file.
 - `path_out`: Path to the directory where the exported file(s) will be saved.
-- `subset`: (Optional) Data source(s) for subsetting the CSL data before exporting. Choose one or more from:
+- `--chrom_method`: (Optional) Chromatographic method(s). RT-data of these methods will be exported. 
+Choose one or more from the following list. For format 'mbank', exactly one method must be given. Ignored for format 'sqlite'.
+  - `bfg_nts_rp1`
+  - `lfuby_nts_rp1`
+  - `uba_nts_rp1`
+  - `lubw_nts_rp1`
+  - `lanuk_nts_rp1`
+  - `icpr_nts_rp1`
+  - `bfg_nts_gc1`
+  - `all`: Export all (Default)
+- `--data_source`: (Optional) Data source(s) for subsetting the CSL data before exporting. 
+For format 'mbank', exactly one data source must be given. Ignored for formats other than 'mbank' and 'sqlite'. 
+Choose one or more from:
   - `bfg`: Federal Institute of Hydrology
   - `lfuby`: Bavarian Environment Agency
   - `uba`: German Environment Agency
@@ -170,13 +182,13 @@ Choose from:
   - `all`: No subsetting (Default)
 
 #### Example
-Exports CSL-files from the data sources 'bfg' and 'uba' into the NIST/MSP format.
+Exports the CSL into the NIST/MSP format, including RT-data of the chrom. methods 'bfg_nts_rp1' and 'uba_nts_rp1'.
 ```
-csl export mzvault path/CSL.db path/output_dir bfg uba
+csl export mzvault path/CSL.db path/output_dir --chrom_method bfg_nts_rp1 uba_nts_rp1
 ```
 ```python
 from csl import export_data
-export_data(format='mzvault', path_csl='path/CSL.db', path_out='path/output_dir', subset=['bfg', 'uba'])
+export_data(format='mzvault', path_csl='path/CSL.db', path_out='path/output_dir', chrom_method=['bfg_nts_rp1', 'uba_nts_rp1'])
 ```
 
 Exports all CSL-files into the NIST/MSP format.
@@ -188,13 +200,13 @@ from csl import export_data
 export_data(format='mzvault', path_csl='path/CSL.db', path_out='path/output_dir')
 ```
 
-Exports CSL-files from the data source 'bfg' into the MassBank format.
+Exports CSL-files from the data source 'bfg' into the MassBank format, including RT-data of the chrom. method 'bfg_nts_rp1'.
 ```
-csl export mbank path/CSL.db path/output_dir bfg
+csl export mbank path/CSL.db path/output_dir --chrom_method bfg_nts_rp1 --data_source bfg
 ```
 ```python
 from csl import export_data
-export_data(format='mbank', path_csl='path/CSL.db', path_out='path/output_dir', subset='bfg')
+export_data(format='mbank', path_csl='path/CSL.db', path_out='path/output_dir', chrom_method='bfg_nts_rp1', data_source='bfg')
 ```
 
 ### `rtscan`

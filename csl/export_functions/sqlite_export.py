@@ -4,7 +4,7 @@ from csl.utils.sql_utils import *
 
 class SqliteExport(FormatExport):
     def export(self):
-        """Workflow to export a subset of the CSL data to a new sqlite file."""
+        """Workflow to export a subset of the CSL data (by data source) to a new sqlite file."""
         import logging
         from pathlib import Path
         import os.path
@@ -16,15 +16,16 @@ class SqliteExport(FormatExport):
         logger.info('Executing export workflow for creating a CSL subset (sqlite workflow)')
 
         # Generate the output file name based on the CSL file and the subset information
-        fname = f"{Path(self.path_csl).stem}-{'-'.join(self.subset)}.db"
+        fname = f"{Path(self.path_csl).stem}-{'-'.join(self.data_source)}.db"
         fpath_out = os.path.join(self.path_out, fname)
 
         # Connect to the CSL database
         session_source = create_session(self.path_csl)
 
         # Get experiment IDs
-        experiment_ids = get_experiment_ids_by_data_src(session=session_source, data_source=self.subset)
-        logger.info(f"Found {len(experiment_ids)} experiment ID's for subset: {self.subset}")
+        experiment_ids = get_experiment_ids_by_data_src(session=session_source, data_source=self.data_source)
+        logger.info(f"Found {len(experiment_ids)} experiment ID's for subset: {self.data_source}")
+        session_source.close()
 
         # Copy the sqlite file
         shutil.copyfile(self.path_csl, fpath_out)

@@ -1,4 +1,4 @@
-from .export_utils import (SqlQueryResult, get_chrom_methods, get_experiment_ids_by_data_src,
+from .export_utils import (SqlQueryResult, get_experiment_ids_by_data_src,
                            sql_bulk_queries_by_exp_ids_chrom_method,
                             sql_bulk_queries_by_exp_ids,
                            get_experiment_ids_by_chrom_method, get_precursor_charge, get_spectrum, get_splash_code,
@@ -17,7 +17,6 @@ from .envi_export_utils import (sql_query_with_filters_envi, process_data_entry_
 __all__ = [
     # format utils
     "SqlQueryResult",
-    "get_chrom_methods",
     "get_experiment_ids_by_data_src",
     "sql_bulk_queries_by_exp_ids",
     "get_experiment_ids_by_chrom_method",

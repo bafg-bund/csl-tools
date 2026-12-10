@@ -1,178 +1,123 @@
 from csl.rtscan_functions.utils.rtscan_utils import *
+from csl.rtscan_functions.utils.rtscan_config import BASE_METHOD
 from csl.utils.sql_utils import RetentionTime
-import pytest
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
 
 
-def test_get_dsrc_rt_info(mock_session, mock_dsrc_method_pairs):
-    """ Tests that the function returns the expected data source strings."""
-    # Prepare function inputs and mocks
-    uq_comp_id = 1000
+def test_get_comp_ids_empty_predicted(db_session):
+    # Prepare data
+    rows = [
+        (1, "bfg_nts_rp1", "TRUE"), (1, "uba_nts_rp1", "FALSE"),  # Flag already set -> excluded
+        (2, "bfg_nts_rp1", None),  # NULL -> included
+        (3, "bfg_nts_rp1", " "),   # Blank -> included
+        (4, "bfg_nts_gc1", None),  # Method not in list -> excluded
+        (5, "bfg_nts_rp1", None), (5, "uba_nts_rp1", None),  # Several empty flags -> listed once
+    ]
+    db_session.add_all(RetentionTime(compound_id=c, chrom_method=m, predicted=p) for c, m, p in rows)
+    db_session.commit()
 
-    mock_scalars_1 = MagicMock()
-    mock_scalars_1.all.return_value = ['method_a', 'method_b']
-    mock_execute_1 = MagicMock()
-    mock_execute_1.scalars.return_value = mock_scalars_1
-
-    mock_scalars_2 = MagicMock()
-    mock_scalars_2.all.return_value = ['dsrc_a']
-    mock_execute_2 = MagicMock()
-    mock_execute_2.scalars.return_value = mock_scalars_2
-
-    # Setup side effect to return mocks in order
-    mock_session.execute.side_effect = [mock_execute_1, mock_execute_2]
-
-    # Call the function
-    dsrc_rt, dsrc_exp_rt, dsrc_pred_rt = get_dsrc_rt_info(uq_comp_id, mock_session, mock_dsrc_method_pairs)
-
-    # Assert that the returned data source strings are in the correct groups
-    assert dsrc_rt == ['dsrc_a', 'dsrc_b']
-    assert dsrc_exp_rt == ['dsrc_a']
-    assert dsrc_pred_rt == ['dsrc_b']
+    # Run function and assert
+    res = get_comp_ids_empty_predicted(db_session, ['bfg_nts_rp1', 'uba_nts_rp1'])
+    assert res == [2, 3, 5]
 
 
-@pytest.mark.parametrize("mock_dsrc, mock_entry_count, expected_query_call_count, mock_pred_bool, expected_pred_bool, "
-                         "expected_dupl, expected_pred_to_false",
-                         [(['dsrc_a'], 1, 1, 'FALSE', 'FALSE', [], []),  # One data source
-                          (['dsrc_a', 'dsrc_b'], 1, 2, 'FALSE', 'FALSE', [], []),  # Two data sources
-                          (['dsrc_a'], 2, 0, 'FALSE', 'FALSE', [99], []),  # Duplicate entries for one data source
-                          (['dsrc_a'], 1, 1, 'TRUE', 'FALSE', [], [99])  # Predicted flag is incorrect
-                          ])
-def test_check_experimental_data(mock_session, mock_dsrc_method_pairs, mock_dsrc,
-                                 mock_entry_count, expected_query_call_count, mock_pred_bool, expected_pred_bool,
-                                 expected_dupl, expected_pred_to_false):
-    """Tests the function returns under different scenarios."""
-    # Prepare function inputs and return values
-    uq_comp_id = 99
-    mock_dsrc_exp_rt = mock_dsrc
-    mock_session.query(RetentionTime).filter_by().count.return_value = mock_entry_count
-    mock_rt_res = MagicMock(spec=RetentionTime)
-    mock_rt_res.predicted = mock_pred_bool
-    mock_session.query(RetentionTime).filter_by().one_or_none.return_value = mock_rt_res
+def test_get_comp_ids_duplicate_rt(db_session):
+    # Prepare data
+    rows = [
+        (1, "bfg_nts_rp1"), (1, "uba_nts_rp1"),  # One entry per method -> excluded
+        (2, "bfg_nts_rp1"), (2, "bfg_nts_rp1"),  # Same method twice -> included
+        (3, "bfg_nts_gc1"), (3, "bfg_nts_gc1"),  # Duplicate, but method not in list -> excluded
+        (4, "bfg_nts_rp1"), (4, "bfg_nts_rp1"), (4, "uba_nts_rp1"), (4, "uba_nts_rp1"),  # Listed once
+    ]
+    db_session.add_all(RetentionTime(compound_id=c, chrom_method=m) for c, m in rows)
+    db_session.commit()
+
+    # Run function and assert
+    res = get_comp_ids_duplicate_rt(db_session, ['bfg_nts_rp1', 'uba_nts_rp1'])
+    assert res == [2, 4]
+
+
+def test_get_method_rt_info(mock_session):
+    """Tests that the function sorts chrom. methods into any / experimental / predicted RT."""
+    # Mock the query result: (chrom_method, predicted) per RT entry of the compound
+    mock_session.execute.return_value.all.return_value = [
+        ('method_a', 'FALSE'),
+        ('method_b', 'TRUE'),
+    ]
 
     # Call the function
-    dupl, pred_to_false, no_exp_rt = check_experimental_data(
-    uq_comp_id, mock_dsrc_exp_rt, mock_session, mock_dsrc_method_pairs)
+    methods_with_rt, methods_with_exp_rt, methods_with_pred_rt = get_method_rt_info(
+        1000, mock_session, ['method_a', 'method_b', 'method_c']
+    )
 
     # Assert
-    assert dupl == expected_dupl
-    assert pred_to_false == expected_pred_to_false
-    assert no_exp_rt == []
-    assert mock_rt_res.predicted == 'FALSE'
-    assert mock_session.query().filter_by().one_or_none.call_count == expected_query_call_count
+    assert methods_with_rt == ['method_a', 'method_b']
+    assert methods_with_exp_rt == ['method_a']
+    assert methods_with_pred_rt == ['method_b']
 
 
-def test_check_experimental_data_no_exp_rt(mock_session, mock_dsrc_method_pairs):
-    """Tests case where no RT is found for an experimental data entry."""
-    # Prepare function inputs and return values
-    uq_comp_id = 99
-    mock_dsrc_exp_rt = ['dsrc_a']
-    mock_session.query(RetentionTime).filter_by().count.return_value = 0
-    mock_session.query(RetentionTime).filter_by().one_or_none.return_value = None
-
-    # Call the function
-    dupl, pred_to_false, no_exp_rt = check_experimental_data(
-    uq_comp_id, mock_dsrc_exp_rt, mock_session, mock_dsrc_method_pairs)
-
-    # Assert
-    assert dupl == []
-    assert pred_to_false == []
-    assert no_exp_rt == [99]
-    assert mock_session.query().filter_by().one_or_none.call_count == 1
-
-
-@pytest.mark.parametrize("predicted_flag, expected_pred_to_true", [('TRUE', []), ('FALSE', [99]), (None, [99])])
-def test_check_predicted_flags_pred_data(mock_session, mock_dsrc_method_pairs, predicted_flag, expected_pred_to_true):
-    """Tests correction of "predicted" flags."""
-    # Prepare function inputs and return values
-    uq_comp_id = 99
-    mock_dsrc_pred_rt = ['dsrc_a']  # Data sources with predicted RTs
-    mock_return = MagicMock()
-    mock_return.predicted = predicted_flag
-    mock_session.query().filter_by().one_or_none.return_value = mock_return
-
-    # Call the function
-    pred_to_true = check_predicted_flags_pred_data(uq_comp_id, mock_dsrc_pred_rt, mock_session, mock_dsrc_method_pairs)
-
-    # Assert
-    assert pred_to_true == expected_pred_to_true
-
-
-def test_predict_bfg_rt(mock_session, mock_models_to_bfg, mock_dsrc_method_pairs):
+def test_predict_bfg_rt(mock_session, mock_models_to_bfg):
     """Tests that the BfG retention time (RT) is predicted correctly and the expected model is used."""
     # Prepare function inputs and return values
-    mock_check_order = ['dsrc_c', 'dsrc_b', 'dsrc_d']  # Order of preference
-    mock_dsrc_rt = ['dsrc_b', 'dsrc_c']  # Available data sources with RTs
+    mock_check_order = ['method_c', 'method_b', 'method_d']  # Order of preference
+    mock_methods_with_rt = ['method_b', 'method_c']  # Available methods with RTs
     mock_session.query().filter_by().one_or_none.return_value = [15.0]
-    # Add 'bfg' to method pairs
-    mock_dsrc_method_pairs['bfg'] = 'method_a'
 
     # Call the function
-    predicted_rt = predict_bfg_rt(99, mock_session, mock_models_to_bfg, mock_check_order, mock_dsrc_rt,
-                                  mock_dsrc_method_pairs)
+    predicted_rt = predict_bfg_rt(99, mock_session, mock_models_to_bfg, mock_check_order, mock_methods_with_rt)
 
     # Assert
     assert predicted_rt == 7.0
-    mock_models_to_bfg['dsrc_c'].assert_called_once_with(15.0)  # Check if the correct model was called
+    mock_models_to_bfg['method_c'].assert_called_once_with(15.0)  # Check if the correct model was called
     mock_session.add.assert_called_once()  # Check if the RT was added to the session
+    assert mock_session.add.call_args[0][0].chrom_method == BASE_METHOD  # Entry was added for the BfG method
 
 
-def test_predict_bfg_rt_none(mock_session, mock_models_to_bfg, mock_dsrc_method_pairs):
-    """Tests that the BfG retention time (RT) is not predicted due to missing data sources with (positive) RT data."""
-    # Prepare function inputs and return values
-    mock_check_order = ['dsrc_c', 'dsrc_b', 'dsrc_d']  # Order of preference
-    mock_dsrc_rt = ['dsrc_d']  # Only available data source will result in negative predicted RT
-
+def test_predict_bfg_rt_none(mock_session, mock_models_to_bfg):
+    """Tests that the BfG retention time (RT) is not predicted due to missing methods with (positive) RT data."""
+    # Prepare
+    mock_check_order = ['method_c', 'method_b', 'method_d']  # Order of preference
+    mock_methods_with_rt = ['method_d']  # Only available method will result in negative predicted RT
     # Call the function
-    predicted_rt = predict_bfg_rt(99, mock_session, mock_models_to_bfg, mock_check_order, mock_dsrc_rt,
-                                  mock_dsrc_method_pairs)
-
+    predicted_rt = predict_bfg_rt(99, mock_session, mock_models_to_bfg, mock_check_order, mock_methods_with_rt)
     # Assert
     assert predicted_rt is None
 
 
-def test_predict_rt(mock_session, mock_models_from_bfg, mock_dsrc_method_pairs):
+def test_predict_rt(mock_session, mock_models_from_bfg):
     """Tests that the retention time (RT) is predicted correctly and the expected model is used."""
     # Prepare function inputs and return values
-    mock_dsrc_str = 'dsrc_b'  # Data source that needs prediction of an RT
+    mock_method_str = 'method_b'  # Method that needs prediction of an RT
     mock_session.query().filter_by().one_or_none.return_value = [7.0]
-    # Add 'bfg' to method pairs
-    mock_dsrc_method_pairs['bfg'] = 'method_a'
 
     # Call the function
-    predicted_rt = predict_rt(99, mock_session, mock_models_from_bfg, mock_dsrc_str, mock_dsrc_method_pairs)
+    predicted_rt = predict_rt(99, mock_session, mock_models_from_bfg, mock_method_str)
 
     # Assert
     assert predicted_rt == 12.5
-    mock_models_from_bfg['dsrc_b'].assert_called_once_with(7.0)  # Check if the correct model was called
+    mock_models_from_bfg['method_b'].assert_called_once_with(7.0)  # Check if the correct model was called
     mock_session.add.assert_called_once()  # Check if the RT was added to the session
+    assert mock_session.add.call_args[0][0].chrom_method == 'method_b'  # Entry was added for the predicted method
 
 
-def test_predict_rt_none(mock_session, mock_models_from_bfg, mock_dsrc_method_pairs):
+def test_predict_rt_none(mock_session, mock_models_from_bfg):
     """Tests that the retention time (RT) is not predicted due to missing available BfG RT data."""
-    # Prepare function inputs and return values
-    mock_dsrc_str = 'dsrc_b'  # Data source that needs prediction of an RT
+    # Prepare
+    mock_method_str = 'method_b'  # Method that needs prediction of an RT
     mock_session.query().filter_by().one_or_none.return_value = None
-    # Add 'bfg' to method pairs
-    mock_dsrc_method_pairs['bfg'] = 'method_a'
-
     # Call the function
-    predicted_rt = predict_rt(99, mock_session, mock_models_from_bfg, mock_dsrc_str, mock_dsrc_method_pairs)
-
+    predicted_rt = predict_rt(99, mock_session, mock_models_from_bfg, mock_method_str)
     # Assert
     assert predicted_rt is None
 
-def test_predict_rt_negative(mock_session, mock_models_from_bfg, mock_dsrc_method_pairs):
+
+def test_predict_rt_negative(mock_session, mock_models_from_bfg):
     """Tests that the retention time (RT) is not predicted due to predicted value below zero."""
-    # Prepare function inputs and return values
-    mock_dsrc_str = 'dsrc_d'  # Data source that needs prediction of an RT
+    # Prepare
+    mock_method_str = 'method_d'  # Method that needs prediction of an RT
     mock_session.query().filter_by().one_or_none.return_value = [7.0]
-    # Add 'bfg' to method pairs
-    mock_dsrc_method_pairs['bfg'] = 'method_a'
-
     # Call the function
-    predicted_rt = predict_rt(99, mock_session, mock_models_from_bfg, mock_dsrc_str, mock_dsrc_method_pairs)
-
+    predicted_rt = predict_rt(99, mock_session, mock_models_from_bfg, mock_method_str)
     # Assert
     assert predicted_rt is None
 

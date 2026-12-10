@@ -27,7 +27,7 @@ def test_export_sqlite_bfg():
             print(f"Could not delete {f}: {e}")
 
     # Export workflow
-    export_data(format='sqlite', path_csl=csl_path, path_out=out_path, subset='bfg')
+    export_data(format='sqlite', path_csl=csl_path, path_out=out_path, data_source='bfg')
 
     # Assert that the file was produced
     files = glob.glob(os.path.join(out_path, '*'))  # List all files in the output folder

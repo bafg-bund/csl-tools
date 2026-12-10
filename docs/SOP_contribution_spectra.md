@@ -39,6 +39,7 @@ par_config:
   par_instrument: 'TripleTOF 5600 SCIEX'  # Instrument name
   par_instrument_type: 'LC-ESI-QTOF '     # Instrument type
   par_data_source: 'bfg'                  # Data source identifier
+  par_chrom_method: 'bfg_nts_rp1'         # Chromatographic method
   par_authors: 'Björn Ehlig; Kevin S. Jewell; Ole Lessmann; Arne Wick'  # Author name(s)
   par_affiliation: 'Federal Institute of Hydrology (Bundesanstalt für Gewässerkunde), Koblenz, Germany'  # Author affiliation
 
@@ -73,6 +74,7 @@ Bezafibrate;11.03300
 | Parameter description                 | Required        | Subsection                                                           |
 |---------------------------------------|-----------------|----------------------------------------------------------------------|
 | Data source                           | Yes             | [Data source](#data-source)                                          |
+| Chromatographic method                | Yes             | [Chromatographic method](#chromatographic-method)                    |
 | Author name(s)                        | Yes             | [Authors](#authors)                                                  |
 | Author affiliation                    | Yes             | [Author affiliation](#author-affiliation)                            |
 | Compound name                         | Yes             | [Compound name](#compound-name)                                      |
@@ -104,12 +106,45 @@ Bezafibrate;11.03300
 ---
 
 ### Data source
-A persistent identifier representing the contributors' affiliation.
-- Set at the first contribution. 
+A persistent identifier representing the contributor's affiliation.
+- Set at the first contribution
+- Currently valid identifiers:
+
+| Data source identifier | Description                                                                                                                                              |
+|------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `bfg`                  | Federal Institute of Hydrology (Bundesanstalt für Gewässerkunde, BfG), Koblenz, Germany                                                                  |
+| `lfuby`                | Bavarian Environment Agency (Bayerisches Landesamt für Umwelt, LfU Bayern), Augsburg, Germany                                                            |
+| `uba`                  | German Environment Agency (Umweltbundesamt, UBA), Berlin, Germany                                                                                        |
+| `lubw`                 | Baden-Württemberg State Institute for the Environment (Landesanstalt für Umwelt Baden-Württemberg, LUBW), Karlsruhe, Germany                             |
+| `lanuk`                | North Rhine-Westphalia Office of Nature, Environment and Climate (Landesamt für Natur, Umwelt und Klima Nordrhein-Westfalen, LANUK), Düsseldorf, Germany |
 
 Example in configuration file: 
 ```yaml
 par_data_source: 'bfg'
+```
+[go back](#parameter-requirements)
+
+---
+
+### Chromatographic method
+Identifier of the chromatographic method used to acquire the data.
+- Data acquired with different methods must be processed in separate batches (separate configuration files)
+- Need to match one of the methods defined in the CSL:
+
+| Method identifier | Description                |
+|-------------------|----------------------------|
+| `bfg_nts_rp1`     | _to be added_              |
+| `lfuby_nts_rp1`   | <!-- Todo: description --> |
+| `uba_nts_rp1`     | <!-- Todo: description --> |
+| `lubw_nts_rp1`    | <!-- Todo: description --> |
+| `lanuk_nts_rp1`   | <!-- Todo: description --> |
+| `icpr_nts_rp1`    | <!-- Todo: description --> |
+| `bfg_nts_gc1`     | <!-- Todo: description --> |
+
+
+Example in configuration file: 
+```yaml
+par_chrom_method: 'bfg_nts_rp1'
 ```
 [go back](#parameter-requirements)
 

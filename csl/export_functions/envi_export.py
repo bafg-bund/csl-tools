@@ -1,8 +1,8 @@
+from csl.config import WHITELIST_CHROM_METHOD
 from csl.export_functions.format_export import FormatExport
 from csl.export_functions.utils import *
 from csl.utils.sql_utils import create_session
 from csl.utils.file_utils import get_csl_version
-
 
 class EnviExport(FormatExport):
     def export(self):
@@ -16,14 +16,17 @@ class EnviExport(FormatExport):
         logger = logging.getLogger(__name__)
         logger.info('Executing export workflow for enviMass documents')
 
-        # Get chrom. methods
-        chrom_methods = get_chrom_methods(self.subset)
-
         # Connect to the CSL database
         session = create_session(self.path_csl)
 
         # Start CSL data extraction
-        logger.info("Starting CSL data export, creating one file per chrom. method.")
+        logger.info("Starting CSL data export")
+
+        # Chrom method(s)
+        if 'all' in self.chrom_method:
+            chrom_methods = WHITELIST_CHROM_METHOD
+        else:
+            chrom_methods = self.chrom_method
 
         for chrom_method in chrom_methods:
             # Generate the output file name based on the CSL version and the current date

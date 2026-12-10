@@ -28,7 +28,7 @@ def test_export_mbank_bfg():
             print(f"Could not delete {f}: {e}")
 
     # Export workflow
-    export_data(format='mbank', path_csl=csl_path, path_out=out_path, subset='bfg')
+    export_data(format='mbank', path_csl=csl_path, path_out=out_path, data_source='bfg', chrom_method='bfg_nts_rp1')
 
     # Assert that only one file was produced (CSL subset contains only one bfg experiment, that is not an internal standard)
     files = glob.glob(os.path.join(out_path, '*'))  # List all files in the output folder

@@ -7,18 +7,14 @@ CSLTOOLS_VERSION = '1.1.0'
 # Root directory of the project
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# Dictionary with pairs of data source and chromatographic method
-# If data sources are added or modified, the respective mappings need to be changed here and in rtscan_functions
-DEFAULT_PAIRS_DSOURCE_CHROM = {
-    'bfg': 'bfg_nts_rp1',
-    'uba': 'uba_nts_rp1',
-    'lfuby': 'lfuby_nts_rp1',
-    'lanuk': 'lanuk_nts_rp1',
-    'lubw': 'lubw_nts_rp1',
-    'icpr': 'icpr_nts_rp1',
-    'bfg_gc': 'bfg_nts_gc1',  # GC data method is identified by '_gc' substring and filtered accordingly downstream
-    # (e.g., excluded from rtscan functions; or different metadata rules)
-}
+# List of available data sources
+WHITELIST_DATA_SOURCE = ['bfg', 'uba', 'lfuby', 'lubw', 'lanuk']
+
+# List of available chromatographic methods
+# LC methods ".._rp1"; GC methods ".._gc1".
+# Different rules may apply for GC methods downstream (e.g., excluded from rtscan functions; or different metadata rules)
+WHITELIST_CHROM_METHOD = ['bfg_nts_rp1', 'uba_nts_rp1', 'lfuby_nts_rp1', 'lubw_nts_rp1', 'lanuk_nts_rp1',
+                             'icpr_nts_rp1', 'bfg_nts_gc1']
 
 # Dictionary with pairs of instrument name and instrument type as they should appear in the CSL
 # Functions as whitelist when importing data

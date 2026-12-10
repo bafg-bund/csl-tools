@@ -1,6 +1,5 @@
 from csl.process_functions.utils import *
 from csl.utils.sql_utils import create_session
-from csl.config import DEFAULT_PAIRS_DSOURCE_CHROM
 from csl.config import ROOT_DIR
 
 from abc import ABC, abstractmethod
@@ -77,6 +76,7 @@ class FormatProcess(ABC):
         # - are calculated through another parameter
         # - are unused by one workflow but required by others
         par_fix = {
+            'par_chrom_method': None,     # Chromatographic method
             'par_compgroup': None,        # Compound group
             'par_adduct': None,           # Adduct
             'par_accession': None,        # Accession string (used in MassBank)
@@ -97,16 +97,7 @@ class FormatProcess(ABC):
 
         extract_data_add = extract_data
 
-        # Add chromatographic method based on data source
-        dsrc = fixed_par.get('par_data_source')
-        if not dsrc:
-            raise ValueError("Data source is empty or missing (check your config.yaml).")
-        try:
-            extract_data_add['par_chrom_method'] = DEFAULT_PAIRS_DSOURCE_CHROM[dsrc]
-        except KeyError:
-            raise ValueError(f"Chromatographic method for data source '{dsrc}' is not defined (check config.py).")
-
-        # Normalize the data source to its base name
+        # Normalize the data source to its base name  # Todo: this needs to be removed. Test this with _gc method
         fixed_par['par_data_source'] = fixed_par['par_data_source'].split('_')[0]
         if 'par_data_source' in extract_data_add.columns:
             extract_data_add['par_data_source'] = fixed_par['par_data_source'].split('_')[0]

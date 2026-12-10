@@ -1,4 +1,3 @@
-from csl.config import DEFAULT_PAIRS_DSOURCE_CHROM
 from csl.utils.sql_utils import (Experiment, Compound, Parameter, Fragment, DataSource, CompoundGroup,
                                  RetentionTime, CompoundGroupMap)
 
@@ -14,19 +13,6 @@ class SqlQueryResult:
     data_src: DataSource
     compound_groups: list[str]
     retention_time: RetentionTime | list[RetentionTime] | None
-
-
-def get_chrom_methods(data_source):
-    """Get chromatographic methods by data source(s)."""
-    all_methods = DEFAULT_PAIRS_DSOURCE_CHROM
-    if 'all' in data_source:
-        chrom_methods = list(all_methods.values())
-    else:
-        # Normalize to list
-        if isinstance(data_source, str):
-            data_source = [data_source]
-        chrom_methods = [all_methods[k] for k in data_source]
-    return chrom_methods
 
 
 def get_experiment_ids_by_data_src(session, data_source):
@@ -147,7 +133,8 @@ def sql_bulk_queries_by_exp_ids_chrom_method(session, exp_ids, chrom_method):
         session.query(RetentionTime)
         .filter(
             RetentionTime.compound_id.in_(compound_ids),
-            RetentionTime.chrom_method == chrom_method
+            RetentionTime.chrom_method == chrom_method,
+            RetentionTime.predicted.is_("FALSE"),
         ).all()
     )
     for rt in rows:
@@ -158,6 +145,12 @@ def sql_bulk_queries_by_exp_ids_chrom_method(session, exp_ids, chrom_method):
     for exp in experiments:
         compound = exp.compound
         cid = compound.compound_id
+
+        # Skip experiments without an experimental RT
+        rt = retention_time_map.get(cid)
+        if rt is None:
+            continue
+
         # Mapping experiment ID to sql data
         sql_data_dict[exp.experiment_id] = SqlQueryResult(
             experiment=exp,
@@ -166,7 +159,7 @@ def sql_bulk_queries_by_exp_ids_chrom_method(session, exp_ids, chrom_method):
             fragments=exp.fragments,
             data_src=exp.data_source,
             compound_groups=compound_group_mapping.get(cid, []),
-            retention_time=retention_time_map.get(cid)
+            retention_time=rt
         )
 
     return sql_data_dict

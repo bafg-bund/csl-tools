@@ -1,5 +1,5 @@
 from csl.main_functions.export import export_data
-from csl.config import ROOT_DIR, DEFAULT_PAIRS_DSOURCE_CHROM
+from csl.config import ROOT_DIR, WHITELIST_CHROM_METHOD
 import os
 import shutil
 import glob
@@ -47,9 +47,8 @@ def test_export_mzvault():
     export_data(format='mzvault', path_csl=csl_path, path_out=out_path)
 
     # Assert that the correct number of files were produced
-    all_methods = DEFAULT_PAIRS_DSOURCE_CHROM
     files = glob.glob(os.path.join(out_path, '*'))  # List all files in the output folder
-    assert len(files) == len(all_methods), f"Expected {len(all_methods)} file(s), but found {len(files)}: {files}"
+    assert len(files) == len(WHITELIST_CHROM_METHOD), f"Expected {len(WHITELIST_CHROM_METHOD)} file(s), but found {len(files)}: {files}"
 
     # Load file content for bfg_nts_rp1
     bfg_file = next(f for f in files if "bfg_nts_rp1" in f.lower())

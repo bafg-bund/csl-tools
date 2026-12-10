@@ -160,23 +160,19 @@ def mock_entry_df():
 
 
 @pytest.fixture
-def mock_dsrc_method_pairs():
-    """Mocks the mapping of data sources to chromatographic methods."""
-    return {
-        'dsrc_a': 'method_a',
-        'dsrc_b': 'method_b',
-        'dsrc_c': 'method_c',
-        'dsrc_d': 'method_d'
-    }
+def mock_chrom_method_list():
+    """Mocks the list of chromatographic methods."""
+    return ['method_a', 'method_b', 'method_c', 'method_d']
+
 
 
 @pytest.fixture
 def mock_models_to_bfg():
     """Mocks the models for predicting BfG RTs from other RTs."""
     return {
-        'dsrc_b': MagicMock(return_value=22.5),
-        'dsrc_c': MagicMock(return_value=7.0),
-        'dsrc_d': MagicMock(return_value=-3.0)
+        'method_b': MagicMock(return_value=22.5),
+        'method_c': MagicMock(return_value=7.0),
+        'method_d': MagicMock(return_value=-3.0)
     }
 
 
@@ -184,9 +180,9 @@ def mock_models_to_bfg():
 def mock_models_from_bfg():
     """Mocks the models for predicting RTs from BfG RTs."""
     return {
-        'dsrc_b': MagicMock(return_value=12.5),
-        'dsrc_c': MagicMock(return_value=15.0),
-        'dsrc_d': MagicMock(return_value=-1.0)
+        'method_b': MagicMock(return_value=12.5),
+        'method_c': MagicMock(return_value=15.0),
+        'method_d': MagicMock(return_value=-1.0)
     }
 
 

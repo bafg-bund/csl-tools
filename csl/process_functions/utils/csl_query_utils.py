@@ -110,7 +110,7 @@ def add_exp_to_session(session, entry):
     logger = logging.getLogger(__name__)
 
     # Prepare all variables
-    dsrc_csl_def = entry['par_data_source']
+    data_source = entry['par_data_source']
     comp_i = entry['comp_i']
     formula_i = entry['formula_i']
     smiles_i = entry['smiles_i']
@@ -118,8 +118,8 @@ def add_exp_to_session(session, entry):
     inchi_i = entry['inchi_i']
     chrom_method = entry['par_chrom_method']
     rt_i = entry['rt_i']
-    rt_ind_kovats = entry['rt_ind_i']
-    instrument = entry['instrument_i']
+    rt_ind_kovats_i = entry['rt_ind_i']
+    instrument_i = entry['instrument_i']
     pol_i = entry['pol_i']
     ce_i = entry['ce_i']
     ces_i = entry['ces_i']
@@ -146,11 +146,11 @@ def add_exp_to_session(session, entry):
                 f'File path: {entry['file_path']}')
 
     # Check if the combination of data source and authors exists (assumes correct spelling!) in the CSL and add it if necessary.
-    data_src = session.query(DataSource).filter_by(name=dsrc_csl_def, authors=authors).one_or_none()
-    if not data_src:
-        logger.info(f'Adding new data source. Name: {dsrc_csl_def}; Authors: {authors}; Affiliation: {affiliation}')
-        data_src = DataSource(name=dsrc_csl_def, long_name=affiliation, authors=authors)
-        session.add(data_src)
+    dsrc_res = session.query(DataSource).filter_by(name=data_source, authors=authors).one_or_none()
+    if not dsrc_res:
+        logger.info(f'Adding new data source. Name: {data_source}; Authors: {authors}; Affiliation: {affiliation}')
+        dsrc_res = DataSource(name=data_source, long_name=affiliation, authors=authors)
+        session.add(dsrc_res)
 
     # Match compound groups with existing ones in the CSL. Collect the matches. If no matches are found, use the default.
     comp_group = []
@@ -248,7 +248,7 @@ def add_exp_to_session(session, entry):
 
         # Special case for GC data
         if entry.get('rt_ind_i'):
-            rt_res2 = RetentionTime(chrom_method='retention_index_kovats', rt=rt_ind_kovats, compound=comp_res, predicted='TRUE')
+            rt_res2 = RetentionTime(chrom_method='retention_index_kovats', rt=rt_ind_kovats_i, compound=comp_res, predicted='TRUE')
             session.add(rt_res2)
 
     else:
@@ -262,18 +262,18 @@ def add_exp_to_session(session, entry):
                 logger.warning(f'Retention times from file ({rt_i}) and CSL ({rt_res.rt}) differ by more than 10 s.')
 
     # Search experimental parameters and add them from the file if they don't exist
-    para_res = session.query(Parameter).filter_by(instrument=instrument, polarity=pol_i, ce=ce_i, ces=ces_i,
+    para_res = session.query(Parameter).filter_by(instrument=instrument_i, polarity=pol_i, ce=ce_i, ces=ces_i,
                                                   ce_unit=ce_unit_i, collision_type=col_type_i, ionisation=ionization_i,
                                                   electron_energy=ee_i, electron_energy_unit=ee_unit_i).one_or_none()
     if not para_res:
         logger.info('Experimental parameters not found in CSL. Adding parameters from data entry.')
-        para_res = Parameter(instrument=instrument, polarity=pol_i, ce=ce_i, ces=ces_i, ce_unit=ce_unit_i,
+        para_res = Parameter(instrument=instrument_i, polarity=pol_i, ce=ce_i, ces=ces_i, ce_unit=ce_unit_i,
                              collision_type=col_type_i, ionisation=ionization_i, electron_energy=ee_i,
                              electron_energy_unit=ee_unit_i)
         session.add(para_res)
 
     # Create a new experiment entry in the CSL at the current time
-    exp = Experiment(mz=mz_i, compound=comp_res, parameter=para_res, adduct=adduct_i, data_source=data_src,
+    exp = Experiment(mz=mz_i, compound=comp_res, parameter=para_res, adduct=adduct_i, data_source=dsrc_res,
                      time_added=datetime.today(), isotope=isotope_i)
     session.add(exp)
 
