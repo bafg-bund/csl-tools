@@ -44,6 +44,7 @@ addopts = "-ra -q"
 testpaths = [
     "tests/unit",
     "tests/integration",
+    "tests/cli"
 ]
 
 [project.scripts]
