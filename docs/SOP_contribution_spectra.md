@@ -15,7 +15,7 @@ parameters that are not provided in the data file. These parameters are applied 
 The LibraryView-based data export files (.sdf) do not contain retention times. 
 A [supplementary file](#supplementary-rt-file) is necessary that links compound names to retention times.
 
-- Multiple data files can be processed at once (and each can contain multiple experiments except for MassBank documents).
+- Multiple data files can be processed at once (and each can contain multiple experiments except for MassBank documents)
 - For MassBank documents refer to the official [MassBank Record Format](https://github.com/MassBank/MassBank-web/blob/main/Documentation/MassBankRecordFormat.md)
 
 Full list of [required parameters](#parameter-requirements) with detailed description
@@ -37,7 +37,7 @@ par_config:
   par_col_type: 'Q'                       # Collision type
   par_ce_unit: 'V'                        # Unit for collision energy
   par_instrument: 'TripleTOF 5600 SCIEX'  # Instrument name
-  par_instrument_type: 'LC-ESI-QTOF '     # Instrument type
+  par_instrument_type: 'LC-ESI-QTOF'      # Instrument type
   par_data_source: 'bfg'                  # Data source identifier
   par_chrom_method: 'bfg_nts_rp1'         # Chromatographic method
   par_authors: 'Björn Ehlig; Kevin S. Jewell; Ole Lessmann; Arne Wick'  # Author name(s)
@@ -203,7 +203,7 @@ MS$FOCUSED_ION: PRECURSOR_TYPE [M+H]+  # MassBank
 As an alternative, adducts and in-source fragments can be indicated in the compound name by parsing the suffix after an underscore (`_`).
 - **Adducts** follow the format `<CompoundName>_<AdductName>`
 - **In-source fragments** follow the format `<CompoundName>_QF<number>`, 
-where `<number>` is the nominal m/z value `QF` (Ger. **Quellenfragment** for "in-source fragment").
+where `<number>` is the nominal m/z value `QF` (Ger. **Quellenfragment** for "in-source fragment")
 
 Examples:
 ```
@@ -237,8 +237,8 @@ Consequently, `CompoundName_FA` would lead to an adduct notation of `[M+HCOO-]-`
 
 **Additional information**:  
 - For MS<sup>2</sup> spectra of **special adducts** and **source fragments**, 
-the associated entry must include the molecular formula, CAS number, SMILES code, and other metadata of the **neutral molecule**.
-- For cations (`[M+]`), the SMILES code and the InChIKey are derived from the cation, i.e., the charged compound without its counterion.
+the associated entry must include the molecular formula, CAS number, SMILES code, and other metadata of the **neutral molecule**
+- For cations (`[M+]`), the SMILES code and the InChIKey are derived from the cation, i.e., the charged compound without its counterion
 
 [go back](#parameter-requirements)
 

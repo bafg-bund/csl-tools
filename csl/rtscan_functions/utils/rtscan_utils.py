@@ -51,7 +51,7 @@ def load_rt_models():
 
 
 def get_unique_non_gc_comp_ids(session):
-    """."""
+    """Get unique compound IDs from LC-based data (exclude GC-based data)."""
     import numpy as np
 
     # Query all compound IDs while excluding GC data

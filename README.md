@@ -6,19 +6,18 @@ csl-tools
 ## Description
 Import, export, and curate spectral data for the Collective Spectral Library (CSL).
 
-![Image](https://github.com/user-attachments/assets/fb01cb25-f658-4ae6-8c52-87c0eb80a7ff)
-
+![Image](https://github.com/user-attachments/assets/b4a484ed-dc52-4670-9a6b-9fb748911e48)
 
 ## Background
-The Collective Spectral Library (CSL) is a database containing a collection of reference spectra generated using tandem 
-mass spectrometry (MS²). 
+The Collective Spectral Library (CSL) is a database containing a collection of reference spectra generated using 
+high-resolution tandem mass spectrometry (HRMS²). 
 
 The CSL is built collaboratively and currently includes reference spectra provided by:
 - [Federal Institute of Hydrology](https://www.bafg.de) (Bundesanstalt für Gewässerkunde, BfG), Koblenz, Germany
 - [Bavarian Environment Agency](https://www.lfu.bayern.de) (Bayerisches Landesamt für Umwelt, LfU Bayern), Augsburg, Germany
 - [German Environment Agency](https://www.umweltbundesamt.de) (Umweltbundesamt, UBA), Berlin, Germany
 - [Baden-Württemberg State Institute for the Environment](https://www.lubw.baden-wuerttemberg.de) (Landesanstalt für Umwelt Baden-Württemberg, LUBW), Karlsruhe, Germany
-- [North Rhine-Westphalia Office of Nature, Environment and Climate](https://www.lanuk.nrw.de/) (Landesamt für Natur, Umwelt und Klima Nordrhein-Westfalen, LANUK), Düsseldorf, Germany
+- [North Rhine-Westphalia Office of Nature, Environment and Climate](https://www.lanuk.nrw.de/) (Landesamt für Natur, Umwelt und Klima Nordrhein-Westfalen, LANUK), Duisburg, Germany
 
 The CSL enables retrospective screening of environmental samples as part of Non-Target Screening (NTS) efforts. 
 It is integrated into the open analysis workflow [ntsworkflow](https://github.com/bafg-bund/ntsworkflow) <sup>[1]</sup>, 
@@ -82,10 +81,11 @@ Currently, the package can process:
 
 - mzVault-based export files (_Thermo Fisher Scientific; Version 2.3.64.0 and 2.3.45.15_)
 - LibraryView-based export files (_SCIEX; Version 1.8_) 
-- MassBank documents
+- MassBank documents (_Version 2.6.0_)
 
 Note that all spectral data will be periodically published under the `CC BY 4.0` license on Zenodo.  
-However, experimental data entries in the CSL and CSL-export files remain linked to contributor information, including author names, affiliations, and copyright statements.
+However, experimental data entries in the CSL and CSL-export files remain linked to contributor information, 
+including author names, affiliations, and copyright statements.
 
 ## Usage
 The package provides both a Command-Line Interface (CLI) and a Python API for operations on the CSL.  
@@ -156,9 +156,10 @@ csl export <format> <path_csl> <path_out> <--chrom_method> <--data_source>
 - `format`: Specify the export format.   
 Choose from:
   - `mzvault`: NIST/MSP export format (e.g., for importing to mzVault).
-  - `envi`  : enviMass export format.
-  - `mbank` : MassBank export format.
-  - `sqlite`: SQLite export format (used to subset the CSL by a specific data source).
+  - `envi`: enviMass export format.
+  - `mbank`: MassBank export format.
+  - `libview`: LibraryView export format.
+  - `sqlite`: SQLite export format (used to subset the CSL by one or more data sources).
 - `path_csl`: Path to the CSL file.
 - `path_out`: Path to the directory where the exported file(s) will be saved.
 - `--chrom_method`: (Optional) Chromatographic method(s). RT-data of these methods will be exported. 
@@ -232,7 +233,7 @@ scan_rt(operation='update', path_csl='path/CSL.db')
 
 ### Notes
 - For file paths with spaces, enclose them in quotes, e.g., `"C:\My Documents\data.msp"`.
-- Use the --help/--h flag with any command to see additional usage information, e.g., `csl export --help`
+- Use the --help/-h flag with any command to see additional usage information, e.g., `csl export --help`
 
 ## Authors
 Ole Lessmann, Björn Ehlig, Kevin S. Jewell, Arne Wick
