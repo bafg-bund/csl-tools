@@ -404,7 +404,8 @@ par_ce_unit: 'V'
 Collision type description.
  + `HCD`: Fragmentation occurred in a higher-energy collisional dissociation (HCD) cell
  + `Q`: Fragmentation occurred in a quadrupole
- + `in-source`: Fragmentation occurred in the ion source (in-source fragmentation). Especially relevant for EI experiments.
+ + `CID`: Fragmentation occurred by collision-induced dissociation (CID) that is not covered by `HCD` or `Q`
+ +  `in-source`: Fragmentation occurred in the ion source (in-source fragmentation). Especially relevant for EI experiments.
 
 Example in configuration file:
 ```yaml
@@ -449,10 +450,10 @@ Example:
 ### Isotopologue
 Isotopologue description.
 + `monoisotopic`: All atoms are most abundant. The isotopologue with the highest abundance was isolated and fragmented.
++ `polyisotopic`: All atoms are a mixture (the natural distribution) of isotopes. Relevant for DIA experiments.
 + `37Cl`: One Cl atom replaced with <sup>37</sup>Cl
 + `37Cl2`: Two Cl atoms replaced with <sup>37</sup>Cl
 + `37Cl81Br`: One Cl atom replaced with <sup>37</sup>Cl and one Br atom replaced with <sup>81</sup>Br
-+ `polyisotopic`: All atoms are a mixture (the natural distribution) of isotopes. Relevant for DIA experiments.
 
 Example: 
 ```yaml

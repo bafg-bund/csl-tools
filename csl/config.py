@@ -30,8 +30,8 @@ WHITELIST_INSTR_NAME_TYPE = {
 }
 
 # Whitelists for various parameters (simple quality assurance)
-WHITELIST_IONIZATION_TYPE = ['ESI', 'EI']
+WHITELIST_IONIZATION_TYPE = ['ESI', 'APCI', 'APPI', 'EI', 'CI']
 WHITELIST_COLLISION_TYPE = ['HCD', 'Q', 'CID', 'in-source']
-WHITELIST_ISOTOPE = ['monoisotopic', 'polyisotopic']
+WHITELIST_ISOTOPE = ['monoisotopic', 'polyisotopic', '37Cl', '37Cl2', '37Cl81Br']
 WHITELIST_CE_UNIT = ['V']
 WHITELIST_EE_UNIT = ['eV']
