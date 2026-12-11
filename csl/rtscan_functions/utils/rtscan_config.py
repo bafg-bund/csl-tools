@@ -20,4 +20,4 @@ def check_order_pred_bfg_rt():
     Returns:
         list : List of chrom. methods in order of importance to predict bfg retention times.
     """
-    return ['lfuby_nts_rp1', 'uba_nts_rp1', 'lubw_nts_rp1', 'lanuk_nts_rp1', 'icpr_nts_rp1']
+    return ['lfuby_nts_rp1', 'icpr_nts_rp1', 'uba_nts_rp1', 'lanuk_nts_rp1', 'lubw_nts_rp1']
