@@ -212,7 +212,8 @@ def predict_rt(uq_comp_id, session, models_from_bfg, method_need_rt):
     return rt_pred
 
 
-def recalculate_pred_rt(uq_comp_id, session, methods_with_exp_rt, methods_with_pred_rt):
+def recalculate_pred_rt(uq_comp_id, session, methods_with_exp_rt, methods_with_pred_rt, models_from_bfg, models_to_bfg,
+                        check_order):
     """
     Predicts missing retention time (RT) for a given compound ID based on an available experimental or predicted BfG RT.
 
@@ -221,17 +222,14 @@ def recalculate_pred_rt(uq_comp_id, session, methods_with_exp_rt, methods_with_p
         session (obj)              : SQLAlchemy session object connected to the database.
         methods_with_exp_rt (str)  : Data sources with experimental RT entry.
         methods_with_pred_rt (str) : Data sources with predicted RT entry.
+        models_from_bfg (dict)     : Mapping of data sources to models for predicting RTs from BfG data.
+        models_to_bfg (dict)       : Mapping of data sources to models for predicting BfG RTs.
+        check_order (list of str)  : List of chrom. methods in order of importance to predict BfG RTs.
 
     Returns:
         recalc_comp_id (list of int): List of uq_comp_id that were recalculated.
     """
     from sqlalchemy import func
-
-    # Load RT models
-    models_from_bfg_to_x, models_from_x_to_bfg = load_rt_models()
-
-    # Get list of data sources in order of importance to predict BfG RT
-    check_order = check_order_pred_bfg_rt()
 
     rt_bfg_pred = None
     recalc_comp_id = []
@@ -245,7 +243,7 @@ def recalculate_pred_rt(uq_comp_id, session, methods_with_exp_rt, methods_with_p
                 rt_method = session.query(RetentionTime.rt).filter_by(
                     compound_id=uq_comp_id, chrom_method=check_method).one_or_none()
                 if rt_method:
-                    rt_bfg_pred = models_from_x_to_bfg[check_method](rt_method[0])
+                    rt_bfg_pred = models_to_bfg[check_method](rt_method[0])
                     break
 
         # Replace predicted bfg RT in session by overwriting at RT ID
@@ -267,7 +265,7 @@ def recalculate_pred_rt(uq_comp_id, session, methods_with_exp_rt, methods_with_p
         # Then recalculate all other predicted RTs
         for chrom_method in list(set(methods_with_pred_rt) - {BASE_METHOD}):
             # Predict missing RT based on bfg RT
-            rt_pred = models_from_bfg_to_x[chrom_method](rt_bfg_pred)
+            rt_pred = models_from_bfg[chrom_method](rt_bfg_pred)
             # Replace predicted RT in session by overwriting at RT ID
             rt_id = session.query(RetentionTime.retention_time_id).filter_by(
                 compound_id=uq_comp_id, chrom_method=chrom_method).one_or_none()[0]
@@ -287,7 +285,7 @@ def recalculate_pred_rt(uq_comp_id, session, methods_with_exp_rt, methods_with_p
                 compound_id=uq_comp_id, chrom_method=BASE_METHOD).one_or_none()
             if rt_bfg:
                 # Predict missing RT based on bfg RT
-                rt_pred = models_from_bfg_to_x[chrom_method](rt_bfg[0])
+                rt_pred = models_from_bfg[chrom_method](rt_bfg[0])
                 # Replace predicted RT in session by overwriting at RT ID
                 rt_id = session.query(RetentionTime.retention_time_id).filter_by(
                     compound_id=uq_comp_id, chrom_method=chrom_method).one_or_none()[0]

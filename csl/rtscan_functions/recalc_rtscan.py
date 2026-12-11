@@ -15,6 +15,12 @@ class RecalcRtscan(OperationRtscan):
         logger = logging.getLogger(__name__)
         logger.info('Executing recalc rtscan workflow')
 
+        # Load RT models
+        models_from_bfg_to_x, models_from_x_to_bfg = load_rt_models()
+
+        # Get list of chrom. methods in order of importance to predict BfG RT
+        check_order = check_order_pred_bfg_rt()
+
         # Backup the database file with updated filename
         filename = os.path.basename(self.path_csl)
         release_type = 'minor'  # Fixed release type for rtscan operations
@@ -43,7 +49,8 @@ class RecalcRtscan(OperationRtscan):
                     uq_comp_id, session, WHITELIST_CHROM_METHOD_LC)
 
                 # Recalculate the predicted RTs for all chrom. methods based on available experimental RT data
-                recalc_comp_id = recalculate_pred_rt(uq_comp_id, session, methods_with_exp_rt, methods_with_pred_rt)
+                recalc_comp_id = recalculate_pred_rt(uq_comp_id, session, methods_with_exp_rt, methods_with_pred_rt,
+                                                     models_from_bfg_to_x, models_from_x_to_bfg, check_order)
                 recalc_comp_id_all.extend(recalc_comp_id)
 
             # Summarize the result
