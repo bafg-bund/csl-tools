@@ -178,10 +178,10 @@ def predict_rt(uq_comp_id, session, models_from_bfg, method_need_rt):
     Predicts missing retention time (RT) for a given compound ID based on an available experimental or predicted BfG RT.
 
     Args:
-        uq_comp_id (int)           : Compound ID used to query the CSL database.
-        session (obj)              : SQLAlchemy session object connected to the database.
-        models_from_bfg (dict)     : Mapping of data sources to models for predicting RTs from BfG data.
-        method_need_rt (str)       : Chromatographic method that needs RT prediction.
+        uq_comp_id (int)       : Compound ID used to query the CSL database.
+        session (obj)          : SQLAlchemy session object connected to the database.
+        models_from_bfg (dict) : Mapping of data sources to models for predicting RTs from BfG data.
+        method_need_rt (str)   : Chromatographic method that needs RT prediction.
 
     Returns:
         float or None: The predicted RT, or None if no prediction could be made.
@@ -217,10 +217,10 @@ def recalculate_pred_rt(uq_comp_id, session, methods_with_exp_rt, methods_with_p
     Predicts missing retention time (RT) for a given compound ID based on an available experimental or predicted BfG RT.
 
     Args:
-        uq_comp_id (int)         : Compound ID used to query the CSL database.
-        session (obj)            : SQLAlchemy session object connected to the database.
-        methods_with_exp_rt (str)        : Data sources with experimental RT entry.
-        methods_with_pred_rt (str)       : Data sources with predicted RT entry.
+        uq_comp_id (int)           : Compound ID used to query the CSL database.
+        session (obj)              : SQLAlchemy session object connected to the database.
+        methods_with_exp_rt (str)  : Data sources with experimental RT entry.
+        methods_with_pred_rt (str) : Data sources with predicted RT entry.
 
     Returns:
         recalc_comp_id (list of int): List of uq_comp_id that were recalculated.
@@ -255,7 +255,7 @@ def recalculate_pred_rt(uq_comp_id, session, methods_with_exp_rt, methods_with_p
 
             # Check if the new predicted RT is different from the current one
             current_rt = session.query(RetentionTime.rt).filter_by(retention_time_id=rt_id).scalar()
-            if current_rt != rt_bfg_pred:
+            if current_rt != rt_bfg_pred and rt_bfg_pred > 0:
                 rt_obj = session.query(RetentionTime).filter_by(retention_time_id=rt_id).one()
                 rt_obj.rt = rt_bfg_pred
                 recalc_comp_id.append(uq_comp_id)
@@ -274,7 +274,7 @@ def recalculate_pred_rt(uq_comp_id, session, methods_with_exp_rt, methods_with_p
 
             # Check if the new predicted RT is different from the current one
             current_rt = session.query(RetentionTime.rt).filter_by(retention_time_id=rt_id).scalar()
-            if current_rt != rt_pred:
+            if current_rt != rt_pred and rt_pred > 0:
                 rt_obj = session.query(RetentionTime).filter_by(retention_time_id=rt_id).one()
                 rt_obj.rt = rt_pred
                 recalc_comp_id.append(uq_comp_id)
@@ -294,7 +294,7 @@ def recalculate_pred_rt(uq_comp_id, session, methods_with_exp_rt, methods_with_p
 
                 # Check if the new predicted RT is different from the current one
                 current_rt = session.query(RetentionTime.rt).filter_by(retention_time_id=rt_id).scalar()
-                if current_rt != rt_pred:
+                if current_rt != rt_pred and rt_pred > 0:
                     rt_obj = session.query(RetentionTime).filter_by(retention_time_id=rt_id).one()
                     rt_obj.rt = rt_pred
                     recalc_comp_id.append(uq_comp_id)
