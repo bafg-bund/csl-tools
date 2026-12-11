@@ -1,6 +1,6 @@
 from csl.process_functions.utils import *
 from csl.utils.sql_utils import create_session
-from csl.config import ROOT_DIR
+from csl.config import ROOT_DIR, WHITELIST_DATA_SOURCE, WHITELIST_CHROM_METHOD
 
 from abc import ABC, abstractmethod
 
@@ -97,10 +97,17 @@ class FormatProcess(ABC):
 
         extract_data_add = extract_data
 
-        # Normalize the data source to its base name  # Todo: this needs to be removed. Test this with _gc method
-        fixed_par['par_data_source'] = fixed_par['par_data_source'].split('_')[0]
-        if 'par_data_source' in extract_data_add.columns:
-            extract_data_add['par_data_source'] = fixed_par['par_data_source'].split('_')[0]
+        # Check if data source and chrom. method are whitelisted
+        if fixed_par['par_data_source'] not in WHITELIST_DATA_SOURCE:
+            raise ValueError(
+                f"Invalid data source: {fixed_par['par_data_source']}. "
+                f"Allowed values: {sorted(WHITELIST_DATA_SOURCE)}"
+            )
+        if fixed_par['par_chrom_method'] not in WHITELIST_CHROM_METHOD:
+            raise ValueError(
+                f"Invalid chrom. method: {fixed_par['par_chrom_method']}. "
+                f"Allowed values: {sorted(WHITELIST_CHROM_METHOD)}"
+            )
 
         # Add each parameter and its value if it is not provided already in the extracted data.
         for par in fixed_par.items():

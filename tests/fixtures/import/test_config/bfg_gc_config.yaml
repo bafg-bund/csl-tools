@@ -6,7 +6,7 @@ par_config:
   par_instrument: 'Exploris 60K Thermo'  # Instrument name
   par_instrument_type: 'GC-EI-Orbitrap'  # Instrument type
   par_adduct: '[M]+'                     # Adduct notation
-  par_data_source: 'bfg_gc'              # Data source identifier
+  par_data_source: 'bfg'                 # Data source identifier
   par_chrom_method: 'bfg_nts_gc1'        # Chromatographic method
   par_authors: 'Name'                    # Author name(s)
   par_affiliation: 'Affiliation'         # Author affiliation
