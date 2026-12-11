@@ -237,7 +237,7 @@ def recalculate_pred_rt(uq_comp_id, session, methods_with_exp_rt, methods_with_p
     if BASE_METHOD in methods_with_pred_rt:
         # Recalculate bfg RT first based on available data; then predict all other non-experimental RTs.
         # Prefer experimental data > Prefer from first to last in check order
-        exp_rt = list(set(methods_with_exp_rt) & set(check_order))  # Existing experimental RT sources (in check order)
+        exp_rt = [m for m in check_order if m in methods_with_exp_rt]  # Experimental RT sources, in check order
         check_order_extended = exp_rt + check_order  # Prioritize sources with experimental RTs; If empty, goes through modeled RTs in check order
         for check_method in check_order_extended:
                 rt_method = session.query(RetentionTime.rt).filter_by(
@@ -263,7 +263,7 @@ def recalculate_pred_rt(uq_comp_id, session, methods_with_exp_rt, methods_with_p
                              f'Try to run <csl rtscan update path/to/CSL.db> first.')
 
         # Then recalculate all other predicted RTs
-        for chrom_method in list(set(methods_with_pred_rt) - {BASE_METHOD}):
+        for chrom_method in sorted(set(methods_with_pred_rt) - {BASE_METHOD}):
             # Predict missing RT based on bfg RT
             rt_pred = models_from_bfg[chrom_method](rt_bfg_pred)
             # Replace predicted RT in session by overwriting at RT ID
