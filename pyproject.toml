@@ -20,7 +20,7 @@ dependencies = [
     "sqlalchemy>=2.0.41,<3",
     "rdkit>=2025.3.3,<2026",
     "tqdm>=4.67.1,<5",
-    "scipy>=1.16.0,<2",
+    "scipy>=1.17.0,<1.18",
     "joblib>=1.5.1,<2",
     "splash @ git+https://github.com/berlinguyinca/spectra-hash.git@174fbf289a0357535f9bacda282b9a2dbb7807cc#egg=splash&subdirectory=python",
     "pubchempy>=1.0.4,<2",
@@ -37,6 +37,9 @@ dev = [
 
 [tool.setuptools.packages.find]
 where = ["."]
+
+[tool.setuptools.package-data]
+"csl.rtscan_functions.utils" = ["*.pkl"]
 
 [tool.pytest.ini_options]
 minversion = "6.0"
