@@ -22,6 +22,12 @@ def extract_experiment_chunk_mzvault(exp_id, chrom_method, csl_version, CSLTOOLS
     if not SqlQueryResult:
         return None
 
+    # Only export experiments that match the type (GC/LC) of the chromatographic method
+    is_gc_method = "_gc" in chrom_method
+    is_gc_experiment = SqlQueryResult.parameter.electron_energy is not None
+    if is_gc_method != is_gc_experiment:
+        return None
+
     # Format data to meet mzVault format requirements
     FormattedDataMzvault = extract_and_format_mzvault_data(exp_id, chrom_method, csl_version, CSLTOOLS_VERSION, SqlQueryResult)
 
@@ -37,7 +43,8 @@ class FormattedDataMzvault:
     adduct: str
     authors: str
     cas: str
-    ce: int
+    ce: Optional[int]
+    ee: Optional[int]
     comment_chunk: str
     compound_classes: Optional[Union[str, List[str]]]  # Can be a single str, a list of str, or None
     compound_name: str
@@ -49,6 +56,7 @@ class FormattedDataMzvault:
     frag_mode: str
     inchi: str
     inchikey: str
+    pubchem_id: Optional[int]
     dsrc_copyright: str
     dsrc_license: Optional[str]
     instrument_name: str
@@ -60,6 +68,7 @@ class FormattedDataMzvault:
     precursor_mz: float
     rt: float
     pred: str
+    rt_index: Optional[float]
     spectrum: list
     splash_code: str
     smiles: str
@@ -111,6 +120,7 @@ def extract_and_format_mzvault_data(exp_id, chrom_method, csl_version, CSLTOOLS_
     inchikey = sql_data.compound.inchikey
     formula = sql_data.compound.formula
     compound_classes = get_compound_classes(sql_data.compound_groups)
+    pubchem_id = sql_data.compound.pubchem_id
 
     # Retention time
     rt_entry = next(
@@ -119,13 +129,28 @@ def extract_and_format_mzvault_data(exp_id, chrom_method, csl_version, CSLTOOLS_
     )
     rt = rt_entry.rt
     pred = rt_entry.predicted
+    if "_gc" in chrom_method:
+        rt_index = next(
+            (entry.rt for entry in sql_data.retention_time if entry.chrom_method == "retention_index_kovats"),
+            None
+        )
+    else:
+        rt_index = None
 
     # Parameter related
-    ce = int(sql_data.parameter.ce)
+    if sql_data.parameter.ce:
+        ce = int(sql_data.parameter.ce)
+        ce_unit = sql_data.parameter.ce_unit
+        ee = None
+        ee_unit = None
+    else:
+        ee = int(sql_data.parameter.electron_energy)
+        ee_unit = sql_data.parameter.electron_energy_unit
+        ce = None
+        ce_unit = None
     instrument_type = sql_data.parameter.instrument.split()[0]
     instrument_name = " ".join(sql_data.parameter.instrument.split()[1:])
     ionization = sql_data.parameter.ionisation
-    ce_unit = sql_data.parameter.ce_unit
     ion_mode = get_ion_mode_mzvault(sql_data.parameter.polarity)
     frag_mode = sql_data.parameter.collision_type
 
@@ -135,7 +160,10 @@ def extract_and_format_mzvault_data(exp_id, chrom_method, csl_version, CSLTOOLS_
         raise ValueError(f"Unknown contributor for experiment ID {exp_id}. Check link to table data_source in CSL.")
 
     # Construct title
-    title = f"{sql_data.compound.name}; {sql_data.parameter.instrument.split()[0]}; {def_mslevel}; {ce} {ce_unit}"
+    if ce:
+        title = f"{sql_data.compound.name}; {sql_data.parameter.instrument.split()[0]}; {def_mslevel}; {ce} {ce_unit}"
+    else:
+        title = f"{sql_data.compound.name}; {sql_data.parameter.instrument.split()[0]}; {def_mslevel}; {ee} {ee_unit}"
 
     # Current date
     date = datetime.now().strftime('%Y.%m.%d')
@@ -147,14 +175,13 @@ def extract_and_format_mzvault_data(exp_id, chrom_method, csl_version, CSLTOOLS_
     comment_chunk = "".join(filter(None, [
         f"COMMENT: CONFIDENCE Reference Standard (Level 1)\n",
         f"COMMENT: Chromatography method: {chrom_method}\n",
-        f"COMMENT: Acquisition method: 10.1002/rcm.8541\n" if sql_data.data_src.name == 'bfg' else None,
         f"COMMENT: Export with csl-tools {CSLTOOLS_VERSION} and CSL_v{csl_version}\n"
         ]))
 
-    return FormattedDataMzvault(accession, adduct, authors, cas, ce, comment_chunk, compound_classes, compound_name,
+    return FormattedDataMzvault(accession, adduct, authors, cas, ce, ee, comment_chunk, compound_classes, compound_name,
                                date, def_centroided, def_mslevel, exact_mass, formula, frag_mode, inchi, inchikey,
-                               dsrc_copyright, dsrc_license, instrument_name, instrument_type, ion_mode, ionization,
-                               nr_peaks, precursor_charge, precursor_mz, rt, pred, spectrum, splash_code, smiles, title)
+                                pubchem_id, dsrc_copyright, dsrc_license, instrument_name, instrument_type, ion_mode, ionization,
+                               nr_peaks, precursor_charge, precursor_mz, rt, pred, rt_index, spectrum, splash_code, smiles, title)
 
 
 def build_export_chunk_mzvault(f_data: FormattedDataMzvault):
@@ -177,8 +204,8 @@ def build_export_chunk_mzvault(f_data: FormattedDataMzvault):
          f"LICENSE: {f_data.dsrc_license}\n",
          f"COPYRIGHT: {f_data.dsrc_copyright}\n",
          f"{f_data.comment_chunk}" if f_data.comment_chunk else None,
-         f"COMPOUNDCLASS: {f_data.compound_classes}\n"
-         if f_data.compound_classes else None,
+         f"COMPOUNDCLASS: {f_data.compound_classes}\n" if f_data.compound_classes else f"COMPOUNDCLASS: \n",
+         f"PUBCHEM_ID: {f_data.pubchem_id}\n",
          f"FORMULA: {f_data.formula}\n",
          f"EXACT_MASS: {f_data.exact_mass}\n",
          f"CENTROIDED: {f_data.def_centroided}\n",
@@ -190,11 +217,12 @@ def build_export_chunk_mzvault(f_data: FormattedDataMzvault):
          f"INSTRUMENTTYPE: {f_data.instrument_type}\n",
          f"MS_TYPE: {f_data.def_mslevel}\n",
          f"ION_MODE: {f_data.ion_mode}\n",
-         f"COLLISION_ENERGY: {f_data.ce}\n",
+         f"COLLISION_ENERGY: {f_data.ce}\n" if f_data.ce else f"ELECTRON_ENERGY: {f_data.ee}\n",
          f"FRAGMENTATION_MODE: {f_data.frag_mode}\n",
          f"IONIZATION: {f_data.ionization}\n",
          f"RETENTIONTIME: {f_data.rt}\n",
          f"PREDICTED_RT: {f_data.pred}\n",
+         f"RETENTIONINDEX_KOVATS: {f_data.rt_index}\n" if f_data.rt_index else None,
          f"PRECURSORMZ: {f_data.precursor_mz}\n",
          f"PRECURSORTYPE: {f_data.adduct}\n",
          f"PRECURSOR_CHARGE: {f_data.precursor_charge}\n",

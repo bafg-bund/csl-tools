@@ -2,7 +2,7 @@ from csl.export_functions.utils.mzvault_export_utils import *
 import pytest
 
 
-def test_build_export_chunk_mzvault(mock_formatted_data_mzvault):
+def test_build_export_chunk_mzvault(mock_formatted_data_lc_mzvault):
     """Tests assembly of the export chunk."""
     # Prepare data
     expected_export_chunk = (
@@ -11,11 +11,12 @@ def test_build_export_chunk_mzvault(mock_formatted_data_mzvault):
         "RECORD_TITLE: Compound; Instr; MS2; 140 V\n"
         "DATE: 2025.01.09\n"
         "AUTHORS: Person A; Person B; Person C\n"
-        "LICENSE: dl-de/by-2-0\n"
+        "LICENSE: CC BY 4.0\n"
         "COPYRIGHT: Copyright 2025 Data source\n"
         "COMMENT: Information\n"
         "COMMENT: Additional information\n"
         "COMPOUNDCLASS: Industrial_process; Biocide\n"
+        "PUBCHEM_ID: 202\n"
         "FORMULA: C10H15N\n"
         "EXACT_MASS: 248.23\n"
         "CENTROIDED: TRUE\n"
@@ -41,7 +42,7 @@ def test_build_export_chunk_mzvault(mock_formatted_data_mzvault):
         "200.0 250.0\n")
 
     # Call the function
-    export_chunk = build_export_chunk_mzvault(mock_formatted_data_mzvault)
+    export_chunk = build_export_chunk_mzvault(mock_formatted_data_lc_mzvault)
 
     # Assert
     assert export_chunk == expected_export_chunk

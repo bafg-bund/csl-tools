@@ -1,5 +1,4 @@
 from csl.export_functions.utils import *
-from csl.config import DEFAULT_PAIRS_DSOURCE_CHROM
 
 from dataclasses import dataclass
 from typing import Optional, Union, List
@@ -53,8 +52,7 @@ def extract_experiment_chunk_mbank(exp_id, chrom_method, csl_version, CSLTOOLS_V
         return None
 
     # Skip internal standards
-    skip_comp = skip_compounds_mbank()
-    if SqlQueryResult.compound.name in skip_comp:
+    if 'Surrogate_standard' in SqlQueryResult.compound_groups:
         return None
 
     # Format data to meet MassBank format requirements
@@ -155,6 +153,7 @@ def extract_and_format_mbank_data(exp_id, chrom_method, csl_version, CSLTOOLS_VE
 
     # Legal stuff
     authors, dsrc_copyright, contrib_prefix, dsrc_license = get_contributors_copyright(sql_data.data_src)
+    dsrc_license = 'CC BY'  # Only for MassBank
     if not authors:
         raise ValueError(f"Unknown contributor for experiment ID {exp_id}. Check link to table data_source in CSL.")
 
@@ -169,7 +168,6 @@ def extract_and_format_mbank_data(exp_id, chrom_method, csl_version, CSLTOOLS_VE
     date = datetime.now().strftime('%Y.%m.%d')
 
     # Comments
-    all_methods = DEFAULT_PAIRS_DSOURCE_CHROM
     comment_chunk = \
         (f"COMMENT: CONFIDENCE Reference Standard (Level 1)\n"
          f"COMMENT: Chromatography method: {chrom_method}\n"
@@ -178,7 +176,7 @@ def extract_and_format_mbank_data(exp_id, chrom_method, csl_version, CSLTOOLS_VE
         comment_chunk += f"COMMENT: Acquisition method: 10.1002/rcm.8541\n"
 
     # Chromatography
-    if chrom_method == all_methods['bfg']:
+    if chrom_method == 'bfg_nts_rp1':
         chrom_chunk = \
             (f"AC$CHROMATOGRAPHY: COLUMN_NAME Zorbax Eclipse Plus C18 2.1 mm x 150 mm, 3.5 um, Agilent\n"
              f"AC$CHROMATOGRAPHY: COLUMN_TEMPERATURE 40 °C\n"
@@ -224,7 +222,7 @@ def build_export_chunk_mbank(f_data: FormattedDataMbank):
         f"CH$EXACT_MASS: {f_data.exact_mass}\n",
         f"CH$SMILES: {f_data.smiles}\n",
         f"CH$IUPAC: {f_data.inchi}\n",
-        f"CH$LINK: CAS {f_data.cas}\n",
+        f"CH$LINK: CAS {f_data.cas}\n" if f_data.cas else None,
         f"CH$LINK: INCHIKEY {f_data.inchikey}\n",
         f"AC$INSTRUMENT: {f_data.instrument_name}\n",
         f"AC$INSTRUMENT_TYPE: {f_data.instrument_type}\n",

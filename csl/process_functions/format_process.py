@@ -1,7 +1,6 @@
 from csl.process_functions.utils import *
 from csl.utils.sql_utils import create_session
-from csl.config import DEFAULT_PAIRS_DSOURCE_CHROM
-from csl.config import ROOT_DIR
+from csl.config import ROOT_DIR, WHITELIST_DATA_SOURCE, WHITELIST_CHROM_METHOD
 
 from abc import ABC, abstractmethod
 
@@ -73,9 +72,11 @@ class FormatProcess(ABC):
         logger = logging.getLogger(__name__)
 
         # List of potential parameters that may not be extracted from the data files and either:
-        # - do not change across data files.
+        # - do not change across data files
         # - are calculated through another parameter
+        # - are unused by one workflow but required by others
         par_fix = {
+            'par_chrom_method': None,     # Chromatographic method
             'par_compgroup': None,        # Compound group
             'par_adduct': None,           # Adduct
             'par_accession': None,        # Accession string (used in MassBank)
@@ -85,19 +86,28 @@ class FormatProcess(ABC):
             'par_instrument_type': None,  # Instrument type
             'par_authors': None,          # Author name(s)
             'par_affiliation': None,      # Author affiliation
+            'par_ce': None,               # Collision energy
+            'par_ce_unit': None,          # Collision energy unit
+            'par_ee': None,               # Electron energy
+            'par_ee_unit': None,          # Electron energy unit
+            'par_rt_ind': None,           # Retention time index
+            'par_pc_id': None,            # PubChem ID
         }
         fixed_par = par_fix | par_config  # Combine
 
         extract_data_add = extract_data
 
-        # Add chromatographic method based on data source
-        dsrc = fixed_par.get('par_data_source')
-        if not dsrc:
-            raise ValueError("Data source is empty or missing (check your config.yaml).")
-        try:
-            extract_data_add['par_chrom_method'] = DEFAULT_PAIRS_DSOURCE_CHROM[dsrc]
-        except KeyError:
-            raise ValueError(f"Chromatographic method for data source '{dsrc}' is not defined (check config.py).")
+        # Check if data source and chrom. method are whitelisted
+        if fixed_par['par_data_source'] not in WHITELIST_DATA_SOURCE:
+            raise ValueError(
+                f"Invalid data source: {fixed_par['par_data_source']}. "
+                f"Allowed values: {sorted(WHITELIST_DATA_SOURCE)}"
+            )
+        if fixed_par['par_chrom_method'] not in WHITELIST_CHROM_METHOD:
+            raise ValueError(
+                f"Invalid chrom. method: {fixed_par['par_chrom_method']}. "
+                f"Allowed values: {sorted(WHITELIST_CHROM_METHOD)}"
+            )
 
         # Add each parameter and its value if it is not provided already in the extracted data.
         for par in fixed_par.items():
@@ -142,8 +152,9 @@ class FormatProcess(ABC):
             entry_err = False
             entry_warn = False
 
-            logger.info(f'Compound: {entry['par_comp']}; Instr.: {entry['par_instrument']}; '
-                        f'Ion mode: {entry['par_ion_mode']}; CE: {entry['par_ce']}; CES: {entry['par_ces']}; '
+            ce_ee = f"CE: {entry['par_ce']}; CES: {entry['par_ces']}" if entry['par_ce'] is not None else f"EE: {entry['par_ee']}"
+            logger.info(f'Compound: {entry['par_comp']}; Adduct: {entry['par_adduct']}; '
+                        f'Instr.: {entry['par_instrument']}; Ion mode: {entry['par_ion_mode']}; {ce_ee}; '
                         f'File path: {entry['file_path']}')
 
             # Instrument
@@ -173,17 +184,24 @@ class FormatProcess(ABC):
             if not adduct_i:
                 logger.warning(f'Adduct name not detected. Check fields for compound name and ion mode.')
                 entry_err = True
-            else:
-                logger.info(f'Adduct name: {adduct_name}; Formatted adduct name: {adduct_i}')
 
             # Collision energy (CE) and collision energy spread (CES)
-            ce_i, ces_i = get_collision_energy(entry['par_ce'], entry['par_ces'])
-            if not ce_i:
+            ce_i, ces_i, ce_unit_i = get_collision_energy(entry['par_ce'], entry['par_ces'], entry['par_ce_unit'])
+            if not ce_i and entry['par_ce']:
                 logger.warning(
-                    f'No collision energy (CE) or unexpected number of CE or non-equal difference in CE spread. '
-                    f'Check field for collision energy.')
-                entry_err = True
+                    f'Invalid collision energy (CE), e.g., unexpected number of CE or non-equal difference in CE spread.')
+                entry_warn = True
 
+            # Electron energy (EE)
+            ee_i, ee_unit_i = get_electron_energy(entry['par_ee'], entry['par_ee_unit'])
+            if not ee_i and entry['par_ee']:
+                logger.warning(f'Invalid electron energy (EE).')
+                entry_warn = True
+
+            # Set error flag to True if no CE and no EE value is found
+            if not ce_i and not ee_i:
+                logger.warning(f'No values for collision energy and electron energy. One type is required.')
+                entry_err = True
 
             # Ionization type
             ionization_i = get_ionization_type(entry['par_ionization'])
@@ -237,10 +255,10 @@ class FormatProcess(ABC):
                 logger.warning('Retention time not detected.')
                 entry_err = True
 
-            # Spectra / Peaks
+            # Spectrum / Peaks
             spec_i = get_peaks(entry['par_peak'])
             if spec_i.empty:
-                logger.warning('No spectra detected.')
+                logger.warning('Spectrum not detected.')
                 entry_err = True
 
             # Compound group
@@ -256,7 +274,19 @@ class FormatProcess(ABC):
             experiment_id_i = get_experiment_id(entry['par_accession'])
 
             # Get exact mass and adduct mass (not for CSL, but for checking)
-            exact_mass, adduct_mass = get_exact_mass_adduct_mass(entry['par_exact_mass'], smiles_i, entry['par_mz'])
+            exact_mass, adduct_mass = get_exact_mass_adduct_mass(entry['par_exact_mass'], smiles_i, mz_i)
+
+            # Get isotope / type of molecular mass
+            isotope_i = get_isotope(entry['par_isotope'])
+            if not isotope_i:
+                logger.warning('Isotope (type of molecular mass) not detected.')
+                entry_err = True
+
+            # Get retention time index
+            rt_ind_i = get_retention_time_index(entry['par_rt_ind'])
+
+            # Get PubChem ID
+            pc_id_i = get_pubchem_id(entry['par_pc_id'])
 
             # Organize formatted data from one entry in dictionary
             form_data_entry = {
@@ -265,6 +295,9 @@ class FormatProcess(ABC):
                 'adduct_i': adduct_i,
                 'ce_i': ce_i,
                 'ces_i': ces_i,
+                'ce_unit_i': ce_unit_i,
+                'ee_i': ee_i,
+                'ee_unit_i': ee_unit_i,
                 'ionization_i': ionization_i,
                 'formula_i': formula_i,
                 'inchikey_i': inchikey_i,
@@ -281,6 +314,9 @@ class FormatProcess(ABC):
                 'experiment_id_i': experiment_id_i,
                 'exact_mass': exact_mass,
                 'adduct_mass': adduct_mass,
+                'isotope_i': isotope_i,
+                'rt_ind_i': rt_ind_i,
+                'pc_id_i': pc_id_i,
                 'form_err_flag': entry_err,
                 'form_warn_flag': entry_warn
             }
@@ -379,6 +415,7 @@ class FormatProcess(ABC):
 
         logger = logging.getLogger(__name__)
 
+        # Collect entry states of data
         form_err_data = form_data_match[form_data_match['form_err_flag']]
         form_warn_data = form_data_match[(form_data_match['form_warn_flag']) & (~form_data_match['csl_dupl_flag'])
                                          & (~form_data_match['form_err_flag'])]
@@ -386,7 +423,7 @@ class FormatProcess(ABC):
         csl_err_data = form_data_match[form_data_match['csl_err_flag']]
         csl_add_data = form_data_match[form_data_match['csl_add_flag']]
 
-        # Prepare information about entry states
+        # Summary of entry states
         summary_df = pd.DataFrame([
             {
                 "Category": "All data",
@@ -425,9 +462,16 @@ class FormatProcess(ABC):
             },
         ])
 
-        # Collect data entries with missing parameters for potential correction
-        df_missing = form_data_match[['pol_i', 'comp_i', 'adduct_i', 'ce_i', 'ionization_i', 'formula_i', 'inchikey_i', 'cas_i',
-                         'smiles_i', 'mz_i', 'rt_i', 'spec_i', 'col_type_i' ]]
+        logger.info("Summary of data entry states:\n"
+                    f"{summary_df.to_markdown(index=False)}")
+
+        # Data entries with missing parameters for potential correction
+        if any(form_data_match['ce_i']):
+            df_missing = form_data_match[['pol_i', 'comp_i', 'adduct_i', 'ce_i', 'ionization_i', 'formula_i', 'inchikey_i', 'cas_i',
+                             'smiles_i', 'mz_i', 'rt_i', 'spec_i', 'col_type_i' ]]
+        else:
+            df_missing = form_data_match[['pol_i', 'comp_i', 'adduct_i', 'ee_i', 'ionization_i', 'formula_i', 'inchikey_i', 'cas_i',
+                             'smiles_i', 'mz_i', 'rt_i', 'spec_i', 'col_type_i' ]]
         df_missing = df_missing[df_missing.isna().any(axis=1)]  # Keep rows with any missing data
         df_missing_md = df_missing.copy()
         df_missing_md["spec_i"] = df_missing_md["spec_i"].notna().map(
@@ -442,7 +486,7 @@ class FormatProcess(ABC):
         )
         df_missing_md_unique = df_missing_md_unique.replace({np.nan: None})
 
-        # Write missing parameter to an Excel file
+        # Write missing parameter to an Excel file and to the log
         if len(df_missing_md_unique)>0:
             fname = datetime.now().strftime('%Y%m%d_%H%M%S') + '_missing_par.xlsx'
             log_dir = os.path.join(ROOT_DIR, 'logs')
@@ -450,53 +494,56 @@ class FormatProcess(ABC):
             log_fpath = os.path.join(log_dir, fname)
             df_missing_md_unique.to_excel(log_fpath)
 
-        # Write logs for copy-pasting to Markdown tables
-        logger.info("Summary of information before CSL commit:\n"
-                    f"{summary_df.to_markdown(index=False)}")
+            logger.info("Overview of data entries with missing parameters:\n"
+                        f"{df_missing_md_unique.to_markdown(index=False)}")
 
-        logger.info("Overview of data entries with missing parameters:\n"
-                    f"{df_missing_md_unique.to_markdown(index=False)}")
-
-        logger.info(f"Unique substances (to be added):"
-                    f"\n{"\n".join(map(str, csl_add_data['comp_i'].unique()))}")
-        logger.warning(f"Unique substances with warnings (to be added):"
-                       f"\n{"\n".join(map(str, form_warn_data['comp_i'].unique()))}")
-        logger.warning(f"Unique substances duplicates (will not be added):"
-                       f"\n{"\n".join(map(str, csl_dupl_data['comp_i'].unique()))}")
-        logger.error(f"Unique substances with matching errors (will not be added):"
-                     f"\n{"\n".join(map(str, csl_err_data['comp_i'].unique()))}")
-        logger.error(f"Unique substances with format errors (will not be added):"
-                     f"\n{"\n".join(map(str, form_err_data['comp_i'].unique()))}")
+        # Overview of data entry states and summary of unique substances
+        if any(form_data_match['ce_i']):
+            overview_cols = ['comp_i', 'cas_i', 'formula_i', 'inchikey_i', 'adduct_i', 'instrument_i', 'pol_i', 'ce_i', 'ces_i']
+            overview_cols_rename = ['Compound name', 'CAS', 'Formula', 'InChIKey', 'Adduct', 'Instrument', 'Ion mode', 'CE', 'CES']
+        else:
+            overview_cols = ['comp_i', 'cas_i', 'formula_i', 'inchikey_i', 'adduct_i', 'instrument_i', 'pol_i', 'ee_i']
+            overview_cols_rename = ['Compound name', 'CAS', 'Formula', 'InChIKey', 'Adduct', 'Instrument', 'Ion mode', 'EE']
 
         if len(form_err_data) > 0:
-            logger.error('The following data will not be added to the CSL due to format errors:')
-            for index, entry in form_err_data.iterrows():
-                logger.error(f'Compound: {entry['comp_i']}; Instr.: {entry['instrument_i']}; '
-                               f'Ion mode: {entry['par_ion_mode']}; CE: {entry['ce_i']}; CES: {entry['ces_i']}')
+            form_err_data_df = form_err_data[overview_cols]
+            form_err_data_df.columns = overview_cols_rename
+            logger.info("The following data will not be added to the CSL due to format errors:'\n"
+                        f"{form_err_data_df.to_markdown(index=False)}")
+            logger.error(f"Unique substances with format errors (will not be added):"
+                         f"\n{"\n".join(map(str, form_err_data['comp_i'].unique()))}")
 
         if len(form_warn_data) > 0:
-            logger.warning('The following data will be added to the CSL with warnings:')
-            for index, entry in form_warn_data.iterrows():
-                logger.warning(f'Compound: {entry['comp_i']}; Instr.: {entry['instrument_i']}; '
-                               f'Ion mode: {entry['par_ion_mode']}; CE: {entry['ce_i']}; CES: {entry['ces_i']}')
+            form_warn_data_df = form_warn_data[overview_cols]
+            form_warn_data_df.columns = overview_cols_rename
+            logger.info("The following data will be added to the CSL with warnings:\n"
+                        f"{form_warn_data_df.to_markdown(index=False)}")
+            logger.warning(f"Unique substances with warnings (to be added):"
+                           f"\n{"\n".join(map(str, form_warn_data['comp_i'].unique()))}")
 
         if len(csl_err_data) > 0:
-            logger.error('The following data will not be added to the CSL due to errors caused during CSL-matching:')
-            for index, entry in csl_err_data.iterrows():
-                logger.error(f'Compound: {entry['comp_i']}; Instr.: {entry['instrument_i']}; '
-                               f'Ion mode: {entry['par_ion_mode']}; CE: {entry['ce_i']}; CES: {entry['ces_i']}')
+            csl_err_data_df = csl_err_data[overview_cols]
+            csl_err_data_df.columns = overview_cols_rename
+            logger.info("The following data will not be added to the CSL due to errors caused during CSL-matching:\n"
+                        f"{csl_err_data_df.to_markdown(index=False)}")
+            logger.error(f"Unique substances with matching errors (will not be added):"
+                         f"\n{"\n".join(map(str, csl_err_data['comp_i'].unique()))}")
 
         if len(csl_dupl_data) > 0:
-            logger.warning('The following data already exists in the CSL and will not be added:')
-            for index, entry in csl_dupl_data.iterrows():
-                logger.warning(f'Compound: {entry['comp_i']}; Instr.: {entry['instrument_i']}; '
-                               f'Ion mode: {entry['par_ion_mode']}; CE: {entry['ce_i']}; CES: {entry['ces_i']}')
+            csl_dupl_data_df = csl_dupl_data[overview_cols]
+            csl_dupl_data_df.columns = overview_cols_rename
+            logger.info("The following data already exists in the CSL and will not be added:\n"
+                        f"{csl_dupl_data_df.to_markdown(index=False)}")
+            logger.warning(f"Unique substances duplicates (will not be added):"
+                           f"\n{"\n".join(map(str, csl_dupl_data['comp_i'].unique()))}")
 
         if len(csl_add_data) > 0:
-            logger.info('The following data will be added to the CSL:')
-            for index, entry in csl_add_data.iterrows():
-                logger.info(f'Compound: {entry['comp_i']}; Instr.: {entry['instrument_i']}; '
-                               f'Ion mode: {entry['par_ion_mode']}; CE: {entry['ce_i']}; CES: {entry['ces_i']}')
+            csl_add_data_df = csl_add_data[overview_cols]
+            csl_add_data_df.columns = overview_cols_rename
+            logger.info("The following data will be added to the CSL:\n"
+                        f"{csl_add_data_df.to_markdown(index=False)}")
+            logger.info(f"Unique substances (to be added):"
+                        f"\n{"\n".join(map(str, csl_add_data['comp_i'].unique()))}")
 
         # Collect data eligible for addition
         add_data_all = form_data_match[form_data_match.csl_add_flag]

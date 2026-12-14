@@ -15,13 +15,13 @@ parameters that are not provided in the data file. These parameters are applied 
 The LibraryView-based data export files (.sdf) do not contain retention times. 
 A [supplementary file](#supplementary-rt-file) is necessary that links compound names to retention times.
 
-- Multiple data files can be processed at once (and each can contain multiple experiments except for MassBank documents).
+- Multiple data files can be processed at once (and each can contain multiple experiments except for MassBank documents)
 - For MassBank documents refer to the official [MassBank Record Format](https://github.com/MassBank/MassBank-web/blob/main/Documentation/MassBankRecordFormat.md)
 
 Full list of [required parameters](#parameter-requirements) with detailed description
 
 >If your software is not supported, we are happy to implement a new workflow or find a solution. 
-Feel free to reach out: `ntsportal@bafg.de`.
+Feel free to contact us at `ntsportal@bafg.de`.
 
 
 # Configuration file
@@ -37,9 +37,10 @@ par_config:
   par_col_type: 'Q'                       # Collision type
   par_ce_unit: 'V'                        # Unit for collision energy
   par_instrument: 'TripleTOF 5600 SCIEX'  # Instrument name
-  par_instrument_type: 'LC-ESI-QTOF '     # Instrument type
-  par_data_source: 'bfg'                  # Data source identifier (needs to be whitelisted in config.py)
-  par_authors: 'Ole Lessmann; Kevin S. Jewell; Björn Ehlig; Arne Wick'  # Author name(s)
+  par_instrument_type: 'LC-ESI-QTOF'      # Instrument type
+  par_data_source: 'bfg'                  # Data source identifier
+  par_chrom_method: 'bfg_nts_rp1'         # Chromatographic method
+  par_authors: 'Björn Ehlig; Kevin S. Jewell; Ole Lessmann; Arne Wick'  # Author name(s)
   par_affiliation: 'Federal Institute of Hydrology (Bundesanstalt für Gewässerkunde), Koblenz, Germany'  # Author affiliation
 
 # Special adduct notation rules (leave curly brackets empty if no special cases needed).
@@ -73,6 +74,7 @@ Bezafibrate;11.03300
 | Parameter description                 | Required        | Subsection                                                           |
 |---------------------------------------|-----------------|----------------------------------------------------------------------|
 | Data source                           | Yes             | [Data source](#data-source)                                          |
+| Chromatographic method                | Yes             | [Chromatographic method](#chromatographic-method)                    |
 | Author name(s)                        | Yes             | [Authors](#authors)                                                  |
 | Author affiliation                    | Yes             | [Author affiliation](#author-affiliation)                            |
 | Compound name                         | Yes             | [Compound name](#compound-name)                                      |
@@ -85,27 +87,64 @@ Bezafibrate;11.03300
 | Instrument name                       | Yes             | [Instrument name and type](#instrument-name-and-type)                |
 | Instrument type                       | No              | [Instrument name and type](#instrument-name-and-type)                |
 | Ion mode                              | Yes             | [Ion mode](#ion-mode)                                                |
-| Collision energy                      | Yes             | [Collision energy](#collision-energy)                                |
-| Collision energy unit                 | Yes             | [Collision energy unit](#collision-energy-unit)                      |
+| Collision energy                      | Yes<sup>3</sup> | [Collision energy](#collision-energy)                                |
+| Collision energy unit                 | Yes<sup>3</sup> | [Collision energy unit](#collision-energy-unit)                      |
 | Collision type                        | Yes             | [Collision type](#collision-type)                                    |
+| Electron energy                       | Yes<sup>3</sup> | [Electron energy](#electron-energy)                                  |
+| Electron energy unit                  | Yes<sup>3</sup> | [Electron energy unit](#electron-energy-unit)                        |
 | Ionization type                       | Yes             | [Ionization type](#ionization-type)                                  |
 | Precursor m/z                         | Yes             | [Precursor m/z](#precursor-mz)                                       |
 | Type of molecular mass / Isotopologue | Yes             | [Isotopologue](#isotopologue)                                        |
 | Retention time                        | Yes             | [Retention time](#retention-time)                                    |
+| Kovats retention index                | No              | [Kovats retention index](#kovats-retention-index)                    |
 | Spectrum (m/z and intensity)          | Yes             | [Spectrum](#spectrum)                                                |
 
 <sup>1</sup> No adduct information results in assumption of `[M+H]+` or `[M–H]–` based on the polarity.  
-<sup>2</sup> At least one of InChIKey or CAS is required.
+<sup>2</sup> At least one is required: InChIKey or CAS.  
+<sup>3</sup> Exactly one is required: Collision energy and Collision energy unit or Electron energy and Electron energy unit.  
 
 ---
 
 ### Data source
-A persistent identifier representing the contributors' affiliation.
-- Set at the first contribution. 
+A persistent identifier representing the contributor's affiliation.
+- Set at the first contribution
+- Currently valid identifiers:
+
+| Data source identifier | Description                                                                                                                                              |
+|------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `bfg`                  | Federal Institute of Hydrology (Bundesanstalt für Gewässerkunde, BfG), Koblenz, Germany                                                                  |
+| `lfuby`                | Bavarian Environment Agency (Bayerisches Landesamt für Umwelt, LfU Bayern), Augsburg, Germany                                                            |
+| `uba`                  | German Environment Agency (Umweltbundesamt, UBA), Berlin, Germany                                                                                        |
+| `lubw`                 | Baden-Württemberg State Institute for the Environment (Landesanstalt für Umwelt Baden-Württemberg, LUBW), Karlsruhe, Germany                             |
+| `lanuk`                | North Rhine-Westphalia Office of Nature, Environment and Climate (Landesamt für Natur, Umwelt und Klima Nordrhein-Westfalen, LANUK), Düsseldorf, Germany |
 
 Example in configuration file: 
 ```yaml
 par_data_source: 'bfg'
+```
+[go back](#parameter-requirements)
+
+---
+
+### Chromatographic method
+Identifier of the chromatographic method used to acquire the data.
+- Data acquired with different methods must be processed in separate batches (separate configuration files)
+- Need to match one of the methods defined in the CSL:
+
+| Method identifier | Description                |
+|-------------------|----------------------------|
+| `bfg_nts_rp1`     | _to be added_              |
+| `lfuby_nts_rp1`   | <!-- Todo: description --> |
+| `uba_nts_rp1`     | <!-- Todo: description --> |
+| `lubw_nts_rp1`    | <!-- Todo: description --> |
+| `lanuk_nts_rp1`   | <!-- Todo: description --> |
+| `icpr_nts_rp1`    | <!-- Todo: description --> |
+| `bfg_nts_gc1`     | <!-- Todo: description --> |
+
+
+Example in configuration file: 
+```yaml
+par_chrom_method: 'bfg_nts_rp1'
 ```
 [go back](#parameter-requirements)
 
@@ -117,7 +156,7 @@ Contributor name(s).
 
 Example: 
 ```yaml
-par_authors: 'Ole Lessmann; Kevin S. Jewell; Björn Ehlig; Arne Wick'
+par_authors: 'Björn Ehlig; Kevin S. Jewell; Ole Lessmann; Arne Wick'
 ```
 
 [go back](#parameter-requirements)
@@ -164,7 +203,7 @@ MS$FOCUSED_ION: PRECURSOR_TYPE [M+H]+  # MassBank
 As an alternative, adducts and in-source fragments can be indicated in the compound name by parsing the suffix after an underscore (`_`).
 - **Adducts** follow the format `<CompoundName>_<AdductName>`
 - **In-source fragments** follow the format `<CompoundName>_QF<number>`, 
-where `<number>` is the nominal m/z value `QF` (Ger. **Quellenfragment** for "in-source fragment").
+where `<number>` is the nominal m/z value `QF` (Ger. **Quellenfragment** for "in-source fragment")
 
 Examples:
 ```
@@ -198,8 +237,8 @@ Consequently, `CompoundName_FA` would lead to an adduct notation of `[M+HCOO-]-`
 
 **Additional information**:  
 - For MS<sup>2</sup> spectra of **special adducts** and **source fragments**, 
-the associated entry must include the molecular formula, CAS number, SMILES code, and other metadata of the **neutral molecule**.
-- For cations (`[M+]`), the SMILES code and the InChIKey are derived from the cation, i.e., the charged compound without its counterion.
+the associated entry must include the molecular formula, CAS number, SMILES code, and other metadata of the **neutral molecule**
+- For cations (`[M+]`), the SMILES code and the InChIKey are derived from the cation, i.e., the charged compound without its counterion
 
 [go back](#parameter-requirements)
 
@@ -219,9 +258,8 @@ Classification or use category of the compound.
 | `Food_additive`         | `Pharmaceutical`                    |
 | `Fungicide`             | `Pigment`                           |
 | `Herbicide`             | `Rodenticide`                       |
-| `Industrial_process`    | `Transformation_product`            |
-| `Insecticide`           | `Transformation_product-Metabolite` |
-| `Metabolite`            | `Surrogate_standard`                |
+| `Industrial_process`    | `Transformation_product-Metabolite` |
+| `Insecticide`           | `Surrogate_standard`                |
 | `Natural_product`       |                                     |
 
 >Note: The compound class groups are planned to be reworked in the future.
@@ -302,6 +340,8 @@ Instrument name and instrument type.
 | Agilent 6500 Series Q-TOF        | LC-ESI-QTOF          |
 | TripleTOF X500R SCIEX            | LC-ESI-QTOF          |
 | ZenoTOF 7600 SCIEX               | LC-ESI-QTOF          |
+| Exploris 240 Thermo              | LC-ESI-Orbitrap      |
+| Exploris 60K Thermo              | GC-EI-Orbitrap       |
 
 - If no instrument type is provided, it will be matched automatically
 
@@ -338,7 +378,7 @@ AC$MASS_SPECTROMETRY: ION_MODE NEGATIVE  # MassBank
 Collision energy (CE) used for fragmentation.
 - CE value can be `20` or `20.00`
 - The collision energy spread will be calculated if multiple collision energies are provided
-   + CE values separated by `,` (e.g. `20,30,40` or `20, 30, 40`)
+   + CE values separated by `,` (e.g., `20,30,40` or `20, 30, 40`)
    + CE values must be equidistant
 - The CE unit is defined separately
 
@@ -348,7 +388,7 @@ Collision energy (CE) used for fragmentation.
 
 ### Collision energy unit
 Collision energy unit. 
-- e.g. `V` for volts
+- Usually `V` for volts
 - See [SOP_acquisition_spectra.md](SOP_acquisition_spectra.md) for more details
 
 Example in configuration file: 
@@ -361,8 +401,11 @@ par_ce_unit: 'V'
 ---
 
 ### Collision type
-Collision type.
-- e.g. `HCD` or `Q`
+Collision type description.
+ + `HCD`: Fragmentation occurred in a higher-energy collisional dissociation (HCD) cell
+ + `Q`: Fragmentation occurred in a quadrupole
+ + `CID`: Fragmentation occurred by collision-induced dissociation (CID) that is not covered by `HCD` or `Q`
+ +  `in-source`: Fragmentation occurred in the ion source (in-source fragmentation). Especially relevant for EI experiments.
 
 Example in configuration file:
 ```yaml
@@ -375,6 +418,11 @@ par_col_type: 'HCD'
 
 ### Ionization type
 Ionization type (LC-MS interface).
+ + `ESI`: Electrospray ionization
+ + `APCI`: Atmospheric pressure chemical ionization
+ + `APPI`: Atmospheric pressure photoionization
+ + `EI`: Electron ionization
+ + `CI`: Chemical ionization
 
 Example in configuration file:
 ```yaml
@@ -387,6 +435,7 @@ par_ionization: 'ESI'
 
 ### Precursor m/z
 Mass-to-charge ratio of the precursor ion selected for fragmentation (MS<sup>2</sup>).
+If no ion was isolated before fragmentation (DIA), the precursor m/z is the m/z of the fragment ion with the highest intensity.
 - Decimal separator: `.`
 
 Example:
@@ -400,10 +449,11 @@ Example:
 
 ### Isotopologue
 Isotopologue description.
-+ `monoisotopic`: all atoms are most abundant
-+ `37Cl`: one Cl atom replaced with <sup>37</sup>Cl
-+ `37Cl2`: two Cl atoms replaced with <sup>37</sup>Cl
-+ `37Cl81Br`: one Cl atom replaced with <sup>37</sup>Cl and one Br atom replaced with <sup>81</sup>Br
++ `monoisotopic`: All atoms are most abundant. The isotopologue with the highest abundance was isolated and fragmented.
++ `polyisotopic`: All atoms are a mixture (the natural distribution) of isotopes. Relevant for DIA experiments.
++ `37Cl`: One Cl atom replaced with <sup>37</sup>Cl
++ `37Cl2`: Two Cl atoms replaced with <sup>37</sup>Cl
++ `37Cl81Br`: One Cl atom replaced with <sup>37</sup>Cl and one Br atom replaced with <sup>81</sup>Br
 
 Example: 
 ```yaml
@@ -427,6 +477,44 @@ Examples:
 [go back](#parameter-requirements)
 
 ---
+
+### Kovats retention index
+Kovats retention index. Calculated for each compound based on the retention times of the n-alkanes in the same 
+chromatographic run. Only relevant for GC data.
+- Decimal separator: `.`
+
+Examples:
+```
+1242.24153
+908.4
+```
+
+[go back](#parameter-requirements)
+
+---
+
+### Electron energy
+Kinetic energy of the electrons used for ionization in electron ionization (EI). Usually 70 eV.
+- Value can be `70` or `70.00`
+- The electron energy unit is defined separately
+
+[go back](#parameter-requirements)
+
+---
+
+### Electron energy unit
+Unit of the electron energy. 
+- Usually `eV` for electron volts
+
+Example in configuration file: 
+```yaml
+par_ce_unit: 'eV' 
+```
+
+[go back](#parameter-requirements)
+
+---
+
 
 ### Spectrum
 List of fragment peaks with m/z and intensity values.

@@ -1,4 +1,5 @@
-from csl.config import WHITELIST_INSTR_NAME_TYPE
+from csl.config import (WHITELIST_INSTR_NAME_TYPE, WHITELIST_IONIZATION_TYPE, WHITELIST_COLLISION_TYPE,
+                        WHITELIST_ISOTOPE, WHITELIST_CE_UNIT, WHITELIST_EE_UNIT)
 
 def get_file_paths(data_path):
     """
@@ -95,6 +96,7 @@ def get_compound_and_adduct_name(data_comp):
         adduct_name (str) : Formatted adduct name. Returns None, if the input is invalid.
     """
     if data_comp:
+        data_comp = data_comp.replace("′", "'").replace("`", "'")
         parts = data_comp.split('_')
         if len(parts) == 1:
             comp_i = parts[0].strip()
@@ -156,30 +158,32 @@ def format_adduct(adduct_name, spec_adduct, qf_def, pol_i):
     return adduct_i
 
 
-def get_collision_energy(data_ce, data_ces):
+def get_collision_energy(data_ce, data_ces, data_ce_unit):
     """
     Formats collision energy (CE) and collision energy spread (CES) values according to CSL requirements.
     - In case of a single CE value: CES is formatted or set to 0 if input is empty.
-    - In case of multiple CE values: CES is calculated and middle CE value is selected.
-    - Negative CE/CES value inputs are converted to positive values
+    - In case of three CE values: CES is calculated and middle CE value is selected.
+    - Checks for MassBank-specific format.
+    - Negative CE/CES value inputs are converted to positive values.
+    - CE unit is matched with whitelist.
 
     Args:
         data_ce (str or None)  : One or more collision energy values from the data.
         data_ces (str or None) : Collision energy spread from the data.
+        data_ce_unit (str or None) : Collision energy unit from the data.
 
     Returns:
-        ce_i (int)      : Primary collision energy (CE) value. If multiple CE values are provided, `ce_i` will be the
+        ce_i (int)      : Primary collision energy (CE) value. If three CE values are provided, `ce_i` will be the
                           value from the middle position.
         ces_i (int)     : Collision energy spread (CES). CES is calculated if multiple CE values are provided.
+        ce_unit_i (str) : Collision energy unit.
     """
     import re
     import numpy as np
 
-    if not data_ce:
-        ce_i = None
-        ces_i = None
-        return ce_i, ces_i
-    else: # Format CE
+    if data_ce and data_ce_unit.strip() in WHITELIST_CE_UNIT:
+        ce_unit_i = data_ce_unit.strip()
+        # Format CE
         str_nrs = re.findall(r'\d+', data_ce)  # Find numbers in string
         int_nrs = list(map(int, str_nrs))  # Convert to list of int
         int_nrs_real = [int_nr for int_nr in int_nrs if int_nr > 0]  # Remove zero
@@ -192,7 +196,7 @@ def get_collision_energy(data_ce, data_ces):
             else:
                 ces_i = 0
 
-        # In case of multiple CE values: calculate CES and select representative CE value
+        # In case of three CE values: calculate CES and select representative CE value
         elif len(int_nrs_real) == 3:  # Three CE
             int_nrs_real.sort()
             ce_i = int_nrs_real[1]  # Middle CE
@@ -204,16 +208,65 @@ def get_collision_energy(data_ce, data_ces):
             else:  # Non-equal difference in CES
                 ce_i = None  # Set to `None` even though CE might be ok.
                 ces_i = None
-        else:  # Unexpected number of CE
-            ce_i = None
-            ces_i = None
+                ce_unit_i = None
+        else:  # Unexpected number of CE or MassBank format
+            if 'V +/-' in data_ce and len(int_nrs_real) == 2:  # MassBank format
+                ce_i = int_nrs_real[0]
+                ces_i = int_nrs_real[1]
+            else:
+                ce_i = None
+                ces_i = None
+                ce_unit_i = None
+    else:  # No ce data or ce unit not on whitelist
+        ce_i = None
+        ces_i = None
+        ce_unit_i = None
 
-    return ce_i, ces_i
+    return ce_i, ces_i, ce_unit_i
+
+
+def get_electron_energy(data_ee, data_ee_unit):
+    """
+    Formats electron energy (EE) value according to CSL requirements.
+    - Only single values allowed
+    - Negative CE/CES value inputs are converted to positive values
+    - EE unit is matched with whitelist
+
+    Args:
+        data_ee (str or None)      : One electron energy value from the data.
+        data_ee_unit (str or None) : Electron energy unit from the data.
+
+    Returns:
+        ee_i (int)      : Electron energy (EE) value.
+        ee_unit_i (str) : Electron energy unit.
+    """
+    import re
+
+    # Check EE data and EE unit whitelist
+    if not data_ee or not data_ee_unit.strip() in WHITELIST_EE_UNIT:
+        ee_i = None
+        ee_unit_i = None
+        return ee_i, ee_unit_i
+    else:  # Format EE
+        str_nrs = re.findall(r'\d+', data_ee)  # Find numbers in string
+        int_nrs = list(map(int, str_nrs))  # Convert to list of int
+        int_nrs_real = [int_nr for int_nr in int_nrs if int_nr > 0]  # Remove zero
+
+        # Expect a single EE value
+        if len(int_nrs_real) == 1:
+            ee_i = int_nrs_real[0]
+            ee_unit_i = data_ee_unit.strip()
+        else:  # Unexpected number of EE values
+            ee_i = None
+            ee_unit_i = None
+
+    return ee_i, ee_unit_i
 
 
 def get_ionization_type(data_ionization):
     """
     Retrieves and returns the ionization type from the provided data.
+    - Needs to match the whitelist
 
     Args:
         data_ionization (str) : Ionization type from the data.
@@ -221,8 +274,8 @@ def get_ionization_type(data_ionization):
     Returns:
         ionization_i (str) : Ionization type. Returns None, if the input is invalid.
     """
-    if data_ionization:
-        ionization_i = data_ionization
+    if data_ionization and data_ionization.strip() in WHITELIST_IONIZATION_TYPE:
+        ionization_i = data_ionization.strip()
     else:
         ionization_i = None
     return ionization_i
@@ -262,7 +315,9 @@ def get_inchikey(data_inchikey):
         inchikey_main_i (str) : Main component of the InChIKey (first segment before the hyphen).
                                 Returns None, if the input is invalid.
     """
-    if data_inchikey:
+    invalid_values = {"none", "nan", "null", ""}
+
+    if data_inchikey and str(data_inchikey).strip().lower() not in invalid_values:
         inchikey_i = data_inchikey
         parts = inchikey_i.split('-')
         inchikey_main_i = parts[0].strip()
@@ -282,7 +337,11 @@ def get_cas(data_cas):
     Returns:
         cas_i (str): CAS registry number. Returns None, if the input is invalid.
     """
-    if data_cas and not any(char.isalpha() for char in data_cas):
+    invalid_values = {"none", "nan", "null", ""}
+
+    if (data_cas
+            and str(data_cas).strip().lower() not in invalid_values
+            and not any(char.isalpha() for char in data_cas)):
         cas_i = data_cas
     else:
         cas_i = None
@@ -291,7 +350,8 @@ def get_cas(data_cas):
 
 def get_smiles(data_smiles):
     """
-    Retrieves and returns the SMILES-string (Simplified Molecular Input Line Entry System) from the provided data.
+    Retrieves, validates, and returns the SMILES-string (Simplified Molecular Input Line Entry System) from the
+    provided data.
 
     Args:
         data_smiles (str): SMILES-string from the data.
@@ -299,10 +359,16 @@ def get_smiles(data_smiles):
     Returns:
         smiles_i (str): SMILES-string. Returns None, if the input is invalid.
     """
-    if data_smiles:
-        smiles_i = data_smiles
-    else:
-        smiles_i = None
+    from rdkit import Chem
+
+    if not data_smiles:
+        return None
+
+    mol = Chem.MolFromSmiles(data_smiles)
+    if mol is None:
+        return None
+
+    smiles_i = data_smiles
     return smiles_i
 
 
@@ -331,7 +397,7 @@ def get_inchi_from_smiles(smiles_i):
 
 def get_precursor_mz(data_mz):
     """
-    Retrieves and returns the precursor mass-to-charge ratio (m/z) as a float.
+    Retrieves the precursor mass-to-charge ratio (m/z) and returns it as a float.
 
     Args:
         data_mz (str): Precursor mass-to-charge ratio (m/z) as a string from the data.
@@ -339,9 +405,9 @@ def get_precursor_mz(data_mz):
     Returns:
         mz_i (float): Precursor mass-to-charge ratio (m/z) as a float. Returns None, if the input is invalid.
     """
-    if data_mz:
+    try:
         mz_i = float(data_mz)
-    else:
+    except (TypeError, ValueError):
         mz_i = None
     return mz_i
 
@@ -365,6 +431,23 @@ def get_retention_time(data_rt):
         rt_i = None
 
     return rt_i
+
+
+def  get_retention_time_index(data_rt_ind):
+    """
+    Retrieves and returns the retention time index as a float.
+
+    Args:
+        data_rt_ind (str, float, int): Retention time index from the data.
+
+    Returns:
+        rt_ind_i (float): Retention time index as a float. Returns None, if the input is empty.
+    """
+    try:
+        rt_ind_i = float(data_rt_ind)
+    except (TypeError, ValueError):
+        rt_ind_i = None
+    return rt_ind_i
 
 
 def get_peaks(data_peak):
@@ -413,7 +496,9 @@ def get_compound_group(data_compgroup):
 
 def get_collision_type(data_col_type):
     """
-    Checks the collision type format.
+    Retrieves and returns the collision type from the provided data.
+    - MassBank notation is converted
+    - Needs to match the whitelist
 
     Args:
         data_col_type (str) : Collision type.
@@ -421,11 +506,11 @@ def get_collision_type(data_col_type):
     Returns:
         col_type_i (str) : Formatted collision type.
     """
-    if data_col_type:
+    if data_col_type and data_col_type.strip() in WHITELIST_COLLISION_TYPE:
         if data_col_type == 'CID':  # MassBank notation
             col_type_i = 'Q'
         else:
-            col_type_i = data_col_type
+            col_type_i = data_col_type.strip()
     else:
         col_type_i = None
     return col_type_i
@@ -497,23 +582,68 @@ def get_experiment_id(data_accession):
     return experiment_id_i
 
 
-def get_exact_mass_adduct_mass(data_exact_mass, smiles_i, data_mz):
+def get_isotope(data_isotope):
+    """
+    Retrieves and returns the isotope / type of molecular mass from the provided data.
+    - Needs to match the whitelist
+
+    Args:
+        data_isotope (str) : Type of molecular mass.
+
+    Returns:
+        isotope_i (str) : Formatted string.
+    """
+    if data_isotope and data_isotope.strip() in WHITELIST_ISOTOPE:
+        isotope_i = data_isotope.strip()
+    else:
+        isotope_i = None
+    return isotope_i
+
+
+def get_pubchem_id(data_pc_id):
+    """
+    Retrieves and returns the PubChem ID as integer.
+
+    Args:
+        data_pc_id (str): PubChem ID from the data.
+
+    Returns:
+        pc_id_i (int): PubChem ID as integer. Returns None, if the input is empty.
+    """
+    # Convert PubChem ID to integer if possible
+    try:
+        pc_id_i = int(data_pc_id)
+
+        # Reject floats and negative IDs
+        if isinstance(data_pc_id, float):
+            pc_id_i = None
+        elif pc_id_i < 0:
+            pc_id_i = None
+
+    except (TypeError, ValueError):
+        pc_id_i = None
+
+    return pc_id_i
+
+
+def get_exact_mass_adduct_mass(data_exact_mass, smiles_i, mz_i):
     """Returns exact mass and adduct mass. Calculates exact mass from SMILES if necessary."""
     from rdkit import Chem
     from rdkit.Chem import Descriptors
 
     # Get exact mass from extracted data or calculate via smiles
-    if data_exact_mass:
+    try:
         exact_mass = float(data_exact_mass)
-    elif smiles_i:
-        mol = Chem.MolFromSmiles(smiles_i)
-        exact_mass = Descriptors.ExactMolWt(mol)
-    else:
+    except (TypeError, ValueError):
         exact_mass = None
 
+    if not exact_mass and smiles_i:
+        mol = Chem.MolFromSmiles(smiles_i)
+        exact_mass = Descriptors.ExactMolWt(mol)
+
     # Calculate adduct mass
-    if exact_mass and data_mz:
-        adduct_mass = float(data_mz) - exact_mass
+    if exact_mass and mz_i:
+        adduct_mass = mz_i - exact_mass
     else:
         adduct_mass = None
 

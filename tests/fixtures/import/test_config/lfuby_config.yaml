@@ -6,6 +6,7 @@ par_config:
   par_instrument: 'QExactive Thermo'      # Instrument name
   par_instrument_type: 'LC-ESI-Orbitrap'  # Instrument type
   par_data_source: 'lfuby'                # Data source identifier (needs to be whitelisted in config.py)
+  par_chrom_method: 'lfuby_nts_rp1'       # Chromatographic method
   par_authors: 'Name'                     # Author name(s)
   par_affiliation: 'Affiliation'          # Author affiliation
 

@@ -1,6 +1,7 @@
 from csl.main_functions.rtscan import scan_rt
 from csl.utils.sql_utils import create_session, RetentionTime
-from csl.config import ROOT_DIR, DEFAULT_PAIRS_DSOURCE_CHROM
+from csl.rtscan_functions.utils.rtscan_utils import get_comp_ids_empty_predicted
+from csl.config import ROOT_DIR, WHITELIST_CHROM_METHOD
 import os
 import shutil
 from pathlib import Path
@@ -9,11 +10,11 @@ from unittest import mock
 
 def test_rtscan_update():
     """
-    Tests prediction of retention times (RTs) and correction of incorrect or missing "predicted" flags.
+    Tests prediction of retention times (RTs) and reporting of missing "predicted" flags.
 
-    The CSL file at `csl_template_path` contains intentional mistakes and missing data that should be corrected:
-    - Some "predicted" flags are incorrectly set or missing
+    The CSL file at `csl_template_path` contains intentional missing data:
     - Some RTs are missing and should be predicted by RT models
+    - Some "predicted" flags are missing and should be reported
     """
     # Prepare paths
     csl_template_path = os.path.join(ROOT_DIR,'tests/fixtures/rtscan/CSL_v0_rtscan_incomplete.db')
@@ -48,22 +49,17 @@ def test_rtscan_update():
     # Connect to CSL database
     session = create_session(path_csl=csl_new_path)
 
-    # Assert that there is one RT-entry for each method per compound (4 compounds in this database)
-    assert len(session.query(RetentionTime).all()) == 4*len(DEFAULT_PAIRS_DSOURCE_CHROM), \
-        (f"Expected {4*len(DEFAULT_PAIRS_DSOURCE_CHROM)} entries, but found {len(session.query(RetentionTime).all())}. "
+    # Filter for non-GC data sources
+    WHITELIST_CHROM_METHOD_LC = [method for method in WHITELIST_CHROM_METHOD if "_gc" not in method]
+
+    # Assert that there is one RT-entry for each method per compound (3 compounds in this database)
+    assert len(session.query(RetentionTime).all()) == 3*len(WHITELIST_CHROM_METHOD_LC), \
+        (f"Expected {3*len(WHITELIST_CHROM_METHOD_LC)} entries, but found {len(session.query(RetentionTime).all())}. "
          f"Check methods in config.py")
 
-    # Assert that for the compound id 1443 the experimental lfuby-RT is now FALSE (was empty)
-    assert session.query(RetentionTime.predicted).filter_by(
-        compound_id=1443, chrom_method=DEFAULT_PAIRS_DSOURCE_CHROM['lfuby']).one_or_none()[0] == 'FALSE'
-
-    # Assert that for the compound id 1672 the experimental uba-RT is now 'FALSE' (was 'TRUE')
-    assert session.query(RetentionTime.predicted).filter_by(
-        compound_id=1672, chrom_method=DEFAULT_PAIRS_DSOURCE_CHROM['uba']).one_or_none()[0] == 'FALSE'
-
-    # Assert that for the compound id 1670 the predicted bfg-RT is now 'TRUE' (was 'FALSE')
-    assert session.query(RetentionTime.predicted).filter_by(
-        compound_id=1670, chrom_method=DEFAULT_PAIRS_DSOURCE_CHROM['bfg']).one_or_none()[0] == 'TRUE'
+    # Assert that predicted field for compound IDs 1443 and 1666 were reported as empty
+    assert 1443 in get_comp_ids_empty_predicted(session, WHITELIST_CHROM_METHOD_LC)
+    assert 1666 in get_comp_ids_empty_predicted(session, WHITELIST_CHROM_METHOD_LC)
 
     # Cleanup
     session.close()

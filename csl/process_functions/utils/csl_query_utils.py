@@ -23,22 +23,24 @@ def check_duplicate(session, entry):
 
     # Prepare query
     qry = session.query(
-        Compound.cas, Experiment.isotope, Parameter.instrument, Parameter.ionisation,
-        Parameter.ce, Parameter.ces, Parameter.collision_type, Parameter.ce_unit,
-        Parameter.polarity, Experiment.adduct
+        Compound.cas, Experiment.adduct, Experiment.isotope, Parameter.instrument, Parameter.ionisation,
+        Parameter.polarity, Parameter.collision_type, Parameter.ce, Parameter.ces, Parameter.ce_unit,
+        Parameter.electron_energy, Parameter.electron_energy_unit
     ). \
         join(Experiment, Compound.compound_id == Experiment.compound_id). \
         join(Parameter, Experiment.parameter_id == Parameter.parameter_id)
 
     qry = qry.filter(Experiment.adduct == entry['adduct_i'],
-                     Experiment.isotope == entry['par_isotope'],
+                     Experiment.isotope == entry['isotope_i'],
                      Parameter.instrument == entry['instrument_i'],
                      Parameter.ionisation == entry['ionization_i'],
                      Parameter.polarity == entry['pol_i'],
+                     Parameter.collision_type == entry['col_type_i'],
                      Parameter.ce == entry['ce_i'],
                      Parameter.ces == entry['ces_i'],
-                     Parameter.collision_type == entry['col_type_i'],
-                     Parameter.ce_unit == entry['par_ce_unit'])
+                     Parameter.ce_unit == entry['ce_unit_i'],
+                     Parameter.electron_energy == entry['ee_i'],
+                     Parameter.electron_energy_unit == entry['ee_unit_i'])
 
     inchikey_main_i = entry['inchikey_main_i']
     cas_i = entry['cas_i']
@@ -108,7 +110,7 @@ def add_exp_to_session(session, entry):
     logger = logging.getLogger(__name__)
 
     # Prepare all variables
-    dsrc_csl_def = entry['par_data_source']
+    data_source = entry['par_data_source']
     comp_i = entry['comp_i']
     formula_i = entry['formula_i']
     smiles_i = entry['smiles_i']
@@ -116,33 +118,39 @@ def add_exp_to_session(session, entry):
     inchi_i = entry['inchi_i']
     chrom_method = entry['par_chrom_method']
     rt_i = entry['rt_i']
-    instrument = entry['instrument_i']
+    rt_ind_kovats_i = entry['rt_ind_i']
+    instrument_i = entry['instrument_i']
     pol_i = entry['pol_i']
     ce_i = entry['ce_i']
     ces_i = entry['ces_i']
-    ce_unit = entry['par_ce_unit']
+    ce_unit_i = entry['ce_unit_i']
+    ee_i = entry['ee_i']
+    ee_unit_i = entry['ee_unit_i']
     col_type_i = entry['col_type_i']
     ionization_i = entry['ionization_i']
     mz_i = entry['mz_i']
     adduct_i = entry['adduct_i']
-    isotope = entry['par_isotope']
+    isotope_i = entry['isotope_i']
     spec_i = entry['spec_i']
     inchikey_main_i = entry['inchikey_main_i']
     cas_i = entry['cas_i']
     compgroup_i = entry['compgroup_i']
     authors = entry['par_authors']
     affiliation = entry['par_affiliation']
+    pc_id_i = entry['pc_id_i']
 
     # Log entry information for reference
-    logger.info(f'Compound: {entry['par_comp']}; Instr.: {entry['par_instrument']}; '
-                f'Ion mode: {entry['par_ion_mode']}; CE: {entry['par_ce']}; File path: {entry['file_path']}')
+    ce_ee = f"CE: {entry['par_ce']}; CES: {entry['par_ces']}" if entry['par_ce'] is not None else f"EE: {entry['par_ee']}"
+    logger.info(f'Compound: {entry['par_comp']}; Adduct: {entry['par_adduct']}; '
+                f'Instr.: {entry['par_instrument']}; Ion mode: {entry['par_ion_mode']}; {ce_ee}; '
+                f'File path: {entry['file_path']}')
 
-    # Check if the data source exists (search by name and authors; !assumes correct spelling!) in the CSL and add it if necessary.
-    data_src = session.query(DataSource).filter_by(name=dsrc_csl_def, authors=authors).one_or_none()
-    if not data_src:
-        logger.info(f'Adding new data source. Name: {dsrc_csl_def}; Authors: {authors}; Affiliation: {affiliation}')
-        data_src = DataSource(name=dsrc_csl_def, long_name=affiliation, authors=authors)
-        session.add(data_src)
+    # Check if the combination of data source and authors exists (assumes correct spelling!) in the CSL and add it if necessary.
+    dsrc_res = session.query(DataSource).filter_by(name=data_source, authors=authors).one_or_none()
+    if not dsrc_res:
+        logger.info(f'Adding new data source. Name: {data_source}; Authors: {authors}; Affiliation: {affiliation}')
+        dsrc_res = DataSource(name=data_source, long_name=affiliation, authors=authors)
+        session.add(dsrc_res)
 
     # Match compound groups with existing ones in the CSL. Collect the matches. If no matches are found, use the default.
     comp_group = []
@@ -200,12 +208,15 @@ def add_exp_to_session(session, entry):
         return False
 
     if comp_res:  # If the compound exists in the CSL
-        # Check if the compound name of the record and the compound name of the CSL match
+        # Check for record compound name and CSL compound name mismatch
         if not comp_i == comp_res.name:
-            logger.warning(f'Current compound "{comp_i}" shares the same InChIkey (main layer) and/or CAS with compound "{comp_res.name}" in the CSL. \n'
-                           f'Please check the compound name (different spelling?). Note that the CSL currently does not support synonyms yet. \n'
-                           f'Current record will be skipped.')  # Todo: Implement synonym support
-            return False
+            if compgroup_i and ('Surrogate_standard' in compgroup_i or 'Surrogate_standard' in comp_res.compound_groups[0].name):  # Allow mismatch if current compound or database match is an internal standard
+                pass
+            else:
+                logger.warning(f'Current compound "{comp_i}" shares the same InChIkey (main layer) and/or CAS with compound "{comp_res.name}" in the CSL. \n'
+                               f'Please check the compound name (different spelling?). Note that the CSL currently does not support synonyms yet. \n'
+                               f'Current record will be skipped.')  # Todo: Implement synonym support
+                return False
 
         # Add compound groups that do not exist yet for this compound
         for cg in comp_group:
@@ -222,7 +233,7 @@ def add_exp_to_session(session, entry):
 
         logger.info(f'Compound "{comp_i}" not found in CSL. Adding entry.')
         comp_res = Compound(formula=formula_i, cas=cas_i, smiles=smiles_i, name=comp_i,
-                            compound_groups=comp_group, inchikey=inchikey_i, inchi=inchi_i)
+                            compound_groups=comp_group, inchikey=inchikey_i, inchi=inchi_i, pubchem_id=pc_id_i)
         # Add compound entry to session
         session.add(comp_res)
 
@@ -234,6 +245,12 @@ def add_exp_to_session(session, entry):
                     f'"{chrom_method}" not found in CSL. Adding retention time from data entry.')
         rt_res = RetentionTime(chrom_method=chrom_method, rt=rt_i, compound=comp_res, predicted='FALSE')
         session.add(rt_res)
+
+        # Special case for GC data
+        if entry.get('rt_ind_i'):
+            rt_res2 = RetentionTime(chrom_method='retention_index_kovats', rt=rt_ind_kovats_i, compound=comp_res, predicted='TRUE')
+            session.add(rt_res2)
+
     else:
         # If existing RT is modeled, update its value and metadata
         if rt_res.predicted == 'TRUE':
@@ -245,18 +262,19 @@ def add_exp_to_session(session, entry):
                 logger.warning(f'Retention times from file ({rt_i}) and CSL ({rt_res.rt}) differ by more than 10 s.')
 
     # Search experimental parameters and add them from the file if they don't exist
-    para_res = session.query(Parameter).filter_by(instrument=instrument, polarity=pol_i, ce=ce_i, ces=ces_i,
-                                                  ce_unit=ce_unit, collision_type=col_type_i, ionisation=ionization_i
-                                                  ).one_or_none()
+    para_res = session.query(Parameter).filter_by(instrument=instrument_i, polarity=pol_i, ce=ce_i, ces=ces_i,
+                                                  ce_unit=ce_unit_i, collision_type=col_type_i, ionisation=ionization_i,
+                                                  electron_energy=ee_i, electron_energy_unit=ee_unit_i).one_or_none()
     if not para_res:
         logger.info('Experimental parameters not found in CSL. Adding parameters from data entry.')
-        para_res = Parameter(instrument=instrument, polarity=pol_i, ce=ce_i, ces=ces_i, ce_unit=ce_unit,
-                             collision_type=col_type_i, ionisation=ionization_i)
+        para_res = Parameter(instrument=instrument_i, polarity=pol_i, ce=ce_i, ces=ces_i, ce_unit=ce_unit_i,
+                             collision_type=col_type_i, ionisation=ionization_i, electron_energy=ee_i,
+                             electron_energy_unit=ee_unit_i)
         session.add(para_res)
 
     # Create a new experiment entry in the CSL at the current time
-    exp = Experiment(mz=mz_i, compound=comp_res, parameter=para_res, adduct=adduct_i, data_source=data_src,
-                     time_added=datetime.today(), isotope=isotope)
+    exp = Experiment(mz=mz_i, compound=comp_res, parameter=para_res, adduct=adduct_i, data_source=dsrc_res,
+                     time_added=datetime.today(), isotope=isotope_i)
     session.add(exp)
 
     # Add the spectrum to the experiment

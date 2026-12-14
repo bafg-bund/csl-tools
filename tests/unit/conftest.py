@@ -1,6 +1,9 @@
+from csl.utils.sql_utils import Base
 import pytest
 from unittest.mock import MagicMock, patch
 import pandas as pd
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
 
 
 @pytest.fixture
@@ -8,6 +11,15 @@ def mock_session():
     """Mocks the session object."""
     session = MagicMock()
     return session
+
+
+@pytest.fixture
+def db_session():
+    """Session on an in-memory SQLite CSL database (new per test)."""
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    with sessionmaker(bind=engine)() as session:
+        yield session
 
 
 @pytest.fixture
@@ -39,12 +51,16 @@ def mock_spec_adduct():
 
 @pytest.fixture
 def mock_extract_data():
-    """Mocks the extracted data (DataFrame) used in process workflows."""
+    """Mocks the combined extracted data and configuration data (DataFrame) used in process workflows."""
     data = [{
         "par_comp": 'mock_compound',
         "par_adduct": 'mock_adduct',
         "par_mz": '900',
         "par_ce": '40',
+        "par_ces": '0',
+        "par_ce_unit": 'mock_ce_unit',
+        "par_ee": '70.0',
+        "par_ee_unit": 'mock_ee_unit',
         "par_ionization": 'mock_ionization',
         "par_ion_mode": 'mock_ion_mode',
         "par_rt": '22',
@@ -59,12 +75,12 @@ def mock_extract_data():
         "par_chrom_method": 'mock_chrom_method',
         "par_instrument": 'mock_instrument',
         "par_instrument_type": 'mock_instrument_type',
-        "par_isotope": 'mock_isotope',
         "par_col_type": 'mock_col_type',
-        "par_ce_unit": 'mock_ce_unit',
         "par_accession": 'mock_accession',
-        "par_ces": 'mock_ces',
-        "par_exact_mass": 'mock_exact_mass'
+        "par_exact_mass": 'mock_exact_mass',
+        "par_isotope": 'mock_isotope',
+        "par_rt_ind": '1022.11',
+        "par_pc_id": '1005',
     }]
     return pd.DataFrame(data)
 
@@ -85,8 +101,11 @@ def mock_entry_df():
     """Mocks the data entry (that includes the formatted data) used in csl queries in process workflows."""
     data = {
         "par_comp": 'mock_compound',
+        "par_adduct": 'mock_adduct',
         "par_mz": '900',
         "par_ce": '40',
+        "par_ces": '0',
+        "par_ee": '70.0',
         "par_ionization": 'mock_ionization',
         "par_ion_mode": 'mock_ion_mode',
         "par_rt": '22',
@@ -102,28 +121,37 @@ def mock_entry_df():
         "par_isotope": 'mock_isotope',
         "par_col_type": 'mock_col_type',
         "par_ce_unit": 'mock_ce_unit',
+        "par_ee_unit": 'mock_ee_unit',
         "par_accession": 'mock_accession',
         "par_authors": 'mock_authors',
         "par_affiliation": 'mock_affiliation',
-        "pol_i": 'mock_form_pol',
-        "comp_i": 'mock_pol_comp',
-        "adduct_i": 'mock_pol_adduct',
+        "par_rt_ind": '1022.11',
+        "par_pc_id": '1005',
+        "pol_i": 'mock_pol_i',
+        "comp_i": 'mock_comp_i',
+        "adduct_i": 'mock_adduct_i',
         "ce_i": 40,
         "ces_i": 0,
-        "ionization_i": 'mock_pol_ionization',
-        "formula_i": 'mock_pol_formula',
-        "inchikey_i": 'mock_pol_inchikey',
-        "inchikey_main_i": 'mock_pol_inchikey_main',
-        "cas_i": 'mock_pol_cas',
-        "smiles_i": 'mock_pol_smiles',
-        "inchi_i": 'mock_inchi',
+        "ee_i": 70,
+        "ce_unit_i": 'mock_ce_unit_i',
+        "ee_unit_i": 'mock_ee_unit_i',
+        "ionization_i": 'mock_ionization_i',
+        "formula_i": 'mock_formula_i',
+        "inchikey_i": 'mock_inchikey_i',
+        "inchikey_main_i": 'mock_inchikey_main_i',
+        "cas_i": 'mock_cas_i',
+        "smiles_i": 'mock_smiles_i',
+        "inchi_i": 'mock_inchi_i',
         "mz_i": 900,
         "rt_i": 22,
         "spec_i": pd.DataFrame({'mz': [9.9, 7.7], 'int': [99.9, 77.7]}),
         "compgroup_i": ['Pesticide','Herbicide'],
-        "col_type_i": "mock_col_type",
-        "par_data_source": 'mock_dsrc',
-        "instrument_i": 'mock_instrument',
+        "col_type_i": "mock_col_type_i",
+        "par_data_source": 'mock_data_source',
+        "instrument_i": 'mock_instrument_i',
+        "isotope_i": 'mock_isotope_i',
+        "rt_ind_i": 1022.11,
+        "pc_id_i": 1005,
         "experiment_id_i": 'mock_experiment_id',
         "form_err_flag": False,
         "form_warn_flag": False
@@ -132,22 +160,19 @@ def mock_entry_df():
 
 
 @pytest.fixture
-def mock_dsrc_method_pairs():
-    """Mocks the mapping of data sources to chromatographic methods."""
-    return {
-        'dsrc_a': 'method_a',
-        'dsrc_b': 'method_b',
-        'dsrc_c': 'method_c',
-        'dsrc_d': 'method_d'
-    }
+def mock_chrom_method_list():
+    """Mocks the list of chromatographic methods."""
+    return ['method_a', 'method_b', 'method_c', 'method_d']
+
 
 
 @pytest.fixture
 def mock_models_to_bfg():
     """Mocks the models for predicting BfG RTs from other RTs."""
     return {
-        'dsrc_b': MagicMock(return_value=22.5),
-        'dsrc_c': MagicMock(return_value=7.0)
+        'method_b': MagicMock(return_value=22.5),
+        'method_c': MagicMock(return_value=7.0),
+        'method_d': MagicMock(return_value=-3.0)
     }
 
 
@@ -155,8 +180,9 @@ def mock_models_to_bfg():
 def mock_models_from_bfg():
     """Mocks the models for predicting RTs from BfG RTs."""
     return {
-        'dsrc_b': MagicMock(return_value=12.5),
-        'dsrc_c': MagicMock(return_value=15.0)
+        'method_b': MagicMock(return_value=12.5),
+        'method_c': MagicMock(return_value=15.0),
+        'method_d': MagicMock(return_value=-1.0)
     }
 
 
@@ -201,7 +227,7 @@ def mock_formatted_data_mbank():
 
 
 @pytest.fixture
-def mock_formatted_data_mzvault():
+def mock_formatted_data_lc_mzvault():
     """Mocks a FormattedData dataclass required for building final text chunks in the mzvault export workflow."""
     mock_f_data = MagicMock()
     mock_f_data.compound_name = 'Compound'
@@ -209,7 +235,7 @@ def mock_formatted_data_mzvault():
     mock_f_data.title = 'Compound; Instr; MS2; 140 V'
     mock_f_data.date = '2025.01.09'
     mock_f_data.authors = 'Person A; Person B; Person C'
-    mock_f_data.dsrc_license = 'dl-de/by-2-0'
+    mock_f_data.dsrc_license = 'CC BY 4.0'
     mock_f_data.dsrc_copyright = 'Copyright 2025 Data source'
     mock_f_data.comment_chunk = (f"COMMENT: Information\n"
          f"COMMENT: Additional information\n")
@@ -221,6 +247,7 @@ def mock_formatted_data_mzvault():
     mock_f_data.inchi = 'InChI=1S/C17H30N'
     mock_f_data.cas = '469-1-1'
     mock_f_data.inchikey = 'SHF-USA-N'
+    mock_f_data.pubchem_id = 202
     mock_f_data.instrument_name = 'TripleTOF 5600 SCIEX'
     mock_f_data.instrument_type = 'LC-ESI-QTOF'
     mock_f_data.def_mslevel = 'MS2'
@@ -232,6 +259,7 @@ def mock_formatted_data_mzvault():
     mock_f_data.adduct = '[M]+'
     mock_f_data.rt = 12.11
     mock_f_data.pred = 'FALSE'
+    mock_f_data.rt_index = None
     mock_f_data.precursor_charge = 1
     mock_f_data.splash_code = 'splash10-0i-900-755'
     mock_f_data.nr_peaks = 2

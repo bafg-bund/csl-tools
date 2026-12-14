@@ -4,6 +4,7 @@ from csl.utils.sql_utils import Experiment, RetentionTime, Compound, Parameter
 def sql_query_with_filters_envi(session, chrom_method):
     """
     Queries CSL data based on the filters specified in envi_config and the specified chromatographic method.
+    Applies different filtering conditions for LC- or GC-based chrom. methods.
 
     Args:
         session (obj) : SQLAlchemy session object connected to the CSL database.
@@ -20,24 +21,27 @@ def sql_query_with_filters_envi(session, chrom_method):
     ce_filter = envi_filter_def['ce_def']
     ces_filter = envi_filter_def['ces_def']
 
+    conditions = [RetentionTime.chrom_method == chrom_method]
+    if "_gc" in chrom_method:
+        # GC
+        conditions.append(RetentionTime.predicted == "FALSE")
+        conditions.append(Parameter.electron_energy.isnot(None))
+    else:
+        # LC
+        conditions.append(Parameter.ce.between(ce_filter[0], ce_filter[1]))
+        conditions.append(Parameter.ces.between(ces_filter[0], ces_filter[1]))
+
     query_result = (
         session.query(Experiment)
         .options(
-            selectinload(Experiment.compound),
+            selectinload(Experiment.compound).selectinload(Compound.compound_groups),
             selectinload(Experiment.parameter),
             selectinload(Experiment.fragments),
         )
         .join(Compound, Experiment.compound_id == Compound.compound_id)
         .join(Parameter, Experiment.parameter_id == Parameter.parameter_id)
         .join(RetentionTime, RetentionTime.compound_id == Compound.compound_id)
-        .filter(
-            and_(
-                Parameter.ce.between(ce_filter[0], ce_filter[1]),
-                Parameter.ces.between(ces_filter[0], ces_filter[1]),
-                # Parameter.instrument.in_(instrument_filter),  # Filtering by instrument currently not needed
-                RetentionTime.chrom_method == chrom_method,
-            )
-        )
+        .filter(and_(*conditions))
         .all()
     )
     return query_result
@@ -59,23 +63,26 @@ def process_data_entry_envi(csl_data, chrom_method):
     envi_filter_def = default_sql_query_filter_envi()
     fragment_cutoff_percent = envi_filter_def['fragment_cutoff_percent_def']
 
-    # Extract an format data to meet enviMass-specific requirements
+    # Extract and format data to meet enviMass-specific requirements
     compound_name = get_compound_name_envi(csl_data.compound.name)
     if compound_name in skip_compounds_envi():
         return None  # Skip compounds defined in envi_config
     formula = csl_data.compound.formula
     rt = get_rt_by_method_envi(csl_data.compound.retention_times, chrom_method)
+    if not rt:
+        return None  # Skip if there is no RT value
     adduct, restrict_adduct = get_adduct_info_envi(csl_data.adduct)
     ion_mode = get_ion_mode_envi(csl_data.parameter.polarity)
     fragments = get_fragments_int_cutoff(csl_data.fragments, fragment_cutoff_percent)
     cas = get_cas_envi(csl_data.compound.cas)
     smiles = get_smiles_envi(csl_data.compound.smiles)
     inchi = csl_data.compound.inchi
+    compound_groups = get_compound_groups_envi(csl_data.compound.compound_groups)
 
     # Build row entry in correct order using extracted data and default values for additional rows
     dv = additional_columns_with_def_values_envi()  # Additional columns with default values
     processed_entry = list([compound_name, formula, rt, dv['RTI'], dv['RT_tolerance'], dv['ID_internal_standard'], adduct, ion_mode,
-         dv['use_for_recalibration'], dv['use_for_screening'], restrict_adduct, fragments, dv['Remark'], dv['tag1'],
+         dv['use_for_recalibration'], dv['use_for_screening'], restrict_adduct, fragments, dv['Remark'], compound_groups,
          dv['tag2'], dv['tag3'], dv['from_date'], dv['from_time'], dv['to_date'], dv['to_time'], dv['warn_1'],
          dv['warn_2'], dv['Quant_adduct'], dv['Quant_peak'], dv['Quant_rule'], dv['homol_units'], cas, inchi, smiles,
          dv['NIST'], dv['identified_by'], dv['identified_when'], dv['CL'] ])
@@ -167,6 +174,14 @@ def get_smiles_envi(csl_smiles):
     else:
         smiles = csl_smiles
     return smiles
+
+
+def get_compound_groups_envi(csl_compound_groups):
+    """Returns the enviMass-specific format for the compound groups based on the CSL-specific format."""
+    # Extract compound group(s). Join multiple compound groups separated by ",".
+    cg_str = ", ".join(cg.name for cg in csl_compound_groups)
+    return cg_str
+
 
 def deduplicate_fragments_envi(frags):
     """
